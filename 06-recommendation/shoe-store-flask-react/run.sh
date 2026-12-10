@@ -44,7 +44,24 @@ verify_setup() {
   fi
 }
 
+main_systemd() {
+  case "${1:-}" in
+    --stop)   sudo systemctl stop shoe-frontend shoe-backend; echo "stopped" ;;
+    --status) for s in shoe-backend shoe-frontend; do
+                echo "$s: $(systemctl is-active $s) (systemd, PID $(systemctl show -p MainPID --value $s))"
+              done ;;
+    "")       sudo systemctl restart shoe-backend shoe-frontend
+              for _ in {1..20}; do
+                curl -s -o /dev/null "http://localhost:$FRONTEND_PORT/" && break; sleep 0.5
+              done
+              echo "  http://$(hostname -f):$FRONTEND_PORT/" ;;
+    *)        die "Unknown arg: $1" ;;
+  esac
+}
+
 main_run() {
+  # If the systemd services are installed, they own the processes.
+  if systemctl cat shoe-backend.service >/dev/null 2>&1; then main_systemd "$@"; exit 0; fi
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --stop)    cmd_stop;   exit 0 ;;

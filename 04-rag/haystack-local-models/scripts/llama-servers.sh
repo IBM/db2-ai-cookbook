@@ -34,29 +34,47 @@ wait_ready() {  # $1=port $2=label — -f matters: /health answers 503 while the
   return 1
 }
 
+# The flags for each server live here once; start (background) and serve (foreground, for
+# systemd) both use them.
+embed_cmd() {
+  echo "$LLAMA_BIN" -m "$EMBED_MODEL_PATH" --alias "$EMBED_ALIAS" \
+    --embedding --pooling cls --ctx-size 512 \
+    --host 127.0.0.1 --port "$EMBED_PORT"
+}
+# 8192, not 2048: the prompt holds top_k chunks of up to 448 tokens each, so --top-k 10
+# needs ~3.2k and llama.cpp rejects the whole request rather than truncating
+# ("request (N tokens) exceeds the available context size").
+chat_cmd() {
+  echo "$LLAMA_BIN" -m "$CHAT_MODEL_PATH" --alias "$CHAT_ALIAS" \
+    --ctx-size 8192 \
+    --host 127.0.0.1 --port "$CHAT_PORT"
+}
+
 start() {
   [[ -x "$LLAMA_BIN" ]] || { echo "llama-server not found at $LLAMA_BIN" >&2; exit 1; }
 
   if curl -sf -o /dev/null "http://127.0.0.1:$EMBED_PORT/health"; then
     echo "  embeddings already running on :$EMBED_PORT"
   else
-    nohup "$LLAMA_BIN" -m "$EMBED_MODEL_PATH" --alias "$EMBED_ALIAS" \
-      --embedding --pooling cls --ctx-size 512 \
-      --host 127.0.0.1 --port "$EMBED_PORT" > "$LOG_DIR/embeddings.log" 2>&1 &
+    nohup $(embed_cmd) > "$LOG_DIR/embeddings.log" 2>&1 &
     wait_ready "$EMBED_PORT" embeddings
   fi
 
   if curl -sf -o /dev/null "http://127.0.0.1:$CHAT_PORT/health"; then
     echo "  chat already running on :$CHAT_PORT"
   else
-    # 8192, not 2048: the prompt holds top_k chunks of up to 448 tokens each, so --top-k 10
-    # needs ~3.2k and llama.cpp rejects the whole request rather than truncating
-    # ("request (N tokens) exceeds the available context size").
-    nohup "$LLAMA_BIN" -m "$CHAT_MODEL_PATH" --alias "$CHAT_ALIAS" \
-      --ctx-size 8192 \
-      --host 127.0.0.1 --port "$CHAT_PORT" > "$LOG_DIR/chat.log" 2>&1 &
+    nohup $(chat_cmd) > "$LOG_DIR/chat.log" 2>&1 &
     wait_ready "$CHAT_PORT" chat
   fi
+}
+
+# Run one server in the foreground — what the systemd units call (see run.sh install).
+serve() {
+  case "${1:-}" in
+    embeddings) exec $(embed_cmd) ;;
+    chat)       exec $(chat_cmd) ;;
+    *) echo "usage: $0 serve {embeddings|chat}" >&2; exit 2 ;;
+  esac
 }
 
 stop() {
@@ -81,5 +99,6 @@ case "${1:-status}" in
   start)  start ;;
   stop)   stop ;;
   status) status ;;
-  *) echo "usage: $0 {start|stop|status}" >&2; exit 2 ;;
+  serve)  serve "${2:-}" ;;
+  *) echo "usage: $0 {start|stop|status|serve embeddings|serve chat}" >&2; exit 2 ;;
 esac

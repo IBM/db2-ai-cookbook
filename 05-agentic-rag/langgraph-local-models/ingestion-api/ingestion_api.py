@@ -314,4 +314,4 @@ if __name__ == "__main__":
     print("Starting Document Ingestion API...")
     print("Documentation available at: http://localhost:8001/docs")
     print("Health check at: http://localhost:8001/health")
-    uvicorn.run(app, host="0.0.0.0", port=8001)
+    uvicorn.run(app, host="127.0.0.1", port=8001)

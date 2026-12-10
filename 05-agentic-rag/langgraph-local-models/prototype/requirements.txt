@@ -1,5 +1,5 @@
 # Pinned to versions that install together (verified 2026-07-29).
-langgraph==1.2.10
+langgraph==1.2.14
 langchain-community==0.4.2
 langchain-text-splitters==1.1.2
 ipykernel==7.3.0
@@ -18,4 +18,4 @@ huggingface_hub==1.25.1
 pygraphviz==2.0.1
 langchain-db2==1.0.0
 langchain-core==1.5.2
-ibm_db==3.2.9
+ibm_db==3.3.0

@@ -155,7 +155,7 @@ Shared directory for local AI models to ensure consistency and reduce storage ov
    ```bash
    cd gateway-api
    uv sync
-   uv run uvicorn gateway_api:app --reload --host 0.0.0.0 --port 8000
+   uv run uvicorn gateway_api:app --reload --host 127.0.0.1 --port 8000
    ```
 
 ### Usage Example
@@ -235,7 +235,7 @@ Use the gateway API for simplified development and deployment:
 ```bash
 cd gateway-api
 uv sync
-uv run uvicorn gateway_api:app --reload --host 0.0.0.0 --port 8000
+uv run uvicorn gateway_api:app --reload --host 127.0.0.1 --port 8000
 ```
 
 ### Option 3: Prototype Experimentation

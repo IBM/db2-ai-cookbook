@@ -11,13 +11,13 @@ langchain-text-splitters==1.1.2
 langchain-ibm==1.1.0
 ibm_watsonx_ai==1.6.0        # imported directly by rag-basic.ipynb
 pydantic==2.13.4             # imported directly by rag-basic.ipynb
-langgraph==1.2.11
+langgraph==1.2.14
 
 # LLM and embeddings - pinned to working version
 llama-cpp-python==0.3.14
 
 # Database
-ibm-db==3.2.9
+ibm-db==3.3.0
 
 # Document processing
 trafilatura==2.1.0

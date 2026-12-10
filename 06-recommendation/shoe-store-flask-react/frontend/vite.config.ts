@@ -5,6 +5,9 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Vite only answers to localhost and IP addresses. To reach it by a host name,
+    // list it in ALLOWED_HOSTS (comma-separated), e.g. the machine's FQDN.
+    allowedHosts: process.env.ALLOWED_HOSTS?.split(',') ?? [],
     // The components call the API with relative paths (`/api/...`), and Vite
     // forwards those to Flask. That keeps the backend host out of the frontend
     // source entirely: the browser only ever talks to whatever origin served the

@@ -201,4 +201,4 @@ if __name__ == "__main__":
         print("Child services not available - limited functionality")
     print("API available at: http://localhost:8000")
     print("Documentation at: http://localhost:8000/docs")
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8000)

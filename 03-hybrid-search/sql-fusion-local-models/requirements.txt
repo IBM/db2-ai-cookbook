@@ -9,7 +9,7 @@
 #
 #   pip install -r requirements.txt
 
-ibm_db==3.2.9              # Db2 driver (table load, model registration, vector + search)
+ibm_db==3.3.0              # Db2 driver (table load, model registration, vector + search)
 
 # --- demo UI, LIVE mode only (./ui/run.sh --live); the offline demo needs none of these ---
 fastapi==0.141.1           # live search API wrapper (ui/api.py); 0.115.x pulled starlette 0.41.x (CVE-2025-62727)

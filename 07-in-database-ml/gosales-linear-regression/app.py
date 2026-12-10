@@ -207,6 +207,16 @@ def api_sql():
     return jsonify(SQL)
 
 
+@app.route("/api/health")
+def api_health():
+    """Result of the last healthcheck.sh run, shown in the page footer."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "health.json")
+    if not os.path.exists(path):
+        return jsonify({"checked_at": None})
+    with open(path) as f:
+        return app.response_class(f.read(), mimetype="application/json")
+
+
 @app.route("/api/state")
 def api_state():
     conn = connect()

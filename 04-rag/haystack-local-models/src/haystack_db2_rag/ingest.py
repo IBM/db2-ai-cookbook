@@ -46,7 +46,7 @@ class SimpleMeta(BaseMetaExtractor):
             # numbers" in the README for why > and >= mislead.
             "page_number": page_start,
             "page_start": page_start,
-            # 11 of this PDF's 70 chunks straddle a page break, so the end page is its own field.
+            # 11 of this PDF's 69 chunks straddle a page break, so the end page is its own field.
             "page_end": max(pages) if pages else 0,
             "section": headings[0] if headings else "",
             "headings": " > ".join(headings),

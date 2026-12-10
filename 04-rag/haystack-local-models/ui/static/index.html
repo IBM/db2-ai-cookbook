@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RAG on Db2 — Haystack + local models</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <header class="topbar">
@@ -41,12 +41,25 @@
   </nav>
 
   <!-- ---------------------------------------------------------------- INGEST -->
-  <main class="page" id="page-ingest">
+  <main class="page" id="page-ingest" data-mode="all">
     <div class="intro">
       <h2>Ingestion pipeline</h2>
-      <p>A PDF becomes rows in a Db2 table with a <code>VECTOR(384, FLOAT32)</code> column.
-         Three Haystack components do it: <b>DoclingConverter</b> → <b>OpenAIDocumentEmbedder</b>
-         → <b>DocumentWriter</b>.</p>
+      <p>A PDF becomes rows in a Db2 table. A <em>chunk</em> is a piece of the PDF a few
+         paragraphs long; each one ends up as one row, with its vector in a
+         <code>VECTOR(384, FLOAT32)</code> column. Both models run on this machine.</p>
+    </div>
+
+    <!-- The whole pipeline at a glance: one input, three steps, one output. Built from the
+         same STEPS list as the step cards (ingest.js renderOverview). -->
+    <ol class="overview" id="ingest-overview" aria-label="the ingestion pipeline at a glance"></ol>
+
+    <div class="modes" role="radiogroup" aria-label="how to run the pipeline">
+      <button class="mode" type="button" role="radio" data-mode="all" aria-checked="true">
+        Run all at once</button>
+      <button class="mode" type="button" role="radio" data-mode="step" aria-checked="false">
+        Step by step</button>
+      <span class="mode-hint" id="mode-hint">The three components run back to back, as
+        <code>python -m haystack_db2_rag.ingest</code> does.</span>
     </div>
 
     <section class="card upload-card">
@@ -56,13 +69,27 @@
         <span class="drop-main" id="drop-main">Choose a PDF, or drop one here</span>
         <span class="drop-sub">PDF only, up to 50&nbsp;MB</span>
       </label>
+      <p class="use-sample">or <button type="button" class="linkish" id="use-sample">use the
+        bundled sample paper, <code>M-Lean_Article.pdf</code></button></p>
       <div class="upload-actions">
         <p class="warn" id="replace-warn">
-          <b>Ingesting replaces the index.</b> <span id="replace-state">Checking what is stored…</span>
+          <b>Ingesting drops and re-creates the table.</b> <span id="replace-state">Checking what is stored…</span>
         </p>
         <button class="run" id="ingest-run" type="button" disabled>Ingest</button>
       </div>
     </section>
+
+    <details class="card pdf-card" id="pdf-card" open hidden>
+      <summary class="pdf-head">
+        <h3><span class="io-file-icon" aria-hidden="true">PDF</span>
+          <span id="pdf-name"></span></h3>
+        <span class="muted" id="pdf-hint">The document as a reader sees it. Below, the steps
+          turn it into rows a database can search.</span>
+        <span class="pdf-toggle" aria-hidden="true"></span>
+      </summary>
+      <div class="pdf-frame-host" id="pdf-frame-host"></div>
+      <p class="pdf-foot"><a id="pdf-open" target="_blank" rel="noopener">Open in a new tab</a></p>
+    </details>
 
     <div class="timeline" id="ingest-timeline"></div>
     <p class="err" id="ingest-error" hidden></p>
@@ -74,11 +101,11 @@
 
     <section class="card sample" id="sample-card" hidden>
       <h3>What landed in Db2</h3>
-      <p class="muted">The first rows of the table, read with plain SQL — no Haystack in the way.
+      <p class="muted">The first 5 rows of the table, read with plain SQL — no Haystack in the way.
          <span id="sample-total"></span></p>
       <div id="sample-sql"></div>
       <div id="sample-note"></div>
-      <div class="table-scroll"><table id="sample-rows"></table></div>
+      <div id="sample-rows"></div>
     </section>
 
     <details class="fullsrc" data-code="ingest">
@@ -135,9 +162,9 @@
     </details>
   </main>
 
-  <script src="pycode.js?v=4"></script>
-  <script src="app.js?v=4"></script>
-  <script src="ingest.js?v=4"></script>
-  <script src="search.js?v=4"></script>
+  <script src="pycode.js?v=13"></script>
+  <script src="app.js?v=13"></script>
+  <script src="ingest.js?v=14"></script>
+  <script src="search.js?v=13"></script>
 </body>
 </html>

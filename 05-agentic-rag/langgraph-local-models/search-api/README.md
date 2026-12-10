@@ -34,7 +34,7 @@ DB_PASSWORD=your_password
 ## Run
 
 ```bash
-uv run uvicorn search_api:app --reload --host 0.0.0.0 --port 8002
+uv run uvicorn search_api:app --reload --host 127.0.0.1 --port 8002
 ```
 
 Visit: http://localhost:8002/docs
