@@ -77,7 +77,7 @@ DB_PASSWORD=your_password
 
 ```bash
 # Single command - starts everything!
-uv run uvicorn gateway_api:app --reload --host 0.0.0.0 --port 8000
+uv run uvicorn gateway_api:app --reload --host 127.0.0.1 --port 8000
 ```
 
 On startup, you should see:

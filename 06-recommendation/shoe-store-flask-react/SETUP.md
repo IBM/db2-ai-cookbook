@@ -208,7 +208,7 @@ source .venv/bin/activate
 python run.py
 ```
 
-Flask binds `0.0.0.0:5000` with `debug=True` ([backend/run.py](backend/run.py)).
+Flask binds `127.0.0.1:5000` with debug mode off ([backend/run.py](backend/run.py)). Set `FLASK_DEBUG=1` to turn debug on; never do that on a shared host.
 
 Verify from another shell:
 
@@ -255,8 +255,8 @@ baked into the frontend source. Any address that reaches port 5173 works:
 | Browser on another machine, same network | `http://<vm-ip>:5173/` — from `hostname -I` |
 | SSH / VS Code port-forward | forward **5173 only**, then `http://localhost:5173/` |
 
-Port 5000 never needs to be forwarded or opened — the browser does not contact it. Flask still
-binds `0.0.0.0:5000`, so you can curl it directly on the VM for debugging.
+Port 5000 never needs to be forwarded or opened — the browser does not contact it. Flask binds
+`127.0.0.1:5000`, so you can curl it directly on the VM for debugging.
 
 If you move the backend off port 5000, set `BACKEND_PORT` for both the run scripts and Vite; the
 proxy target reads it:

@@ -35,7 +35,7 @@ DB_PASSWORD=your_password
 ## Run
 
 ```bash
-uv run uvicorn ingestion_api:app --reload --host 0.0.0.0 --port 8001
+uv run uvicorn ingestion_api:app --reload --host 127.0.0.1 --port 8001
 ```
 
 Visit: http://localhost:8001/docs
