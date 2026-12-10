@@ -7,7 +7,7 @@ langchain-ibm==1.1.0
 nbformat==5.10.4
 pandas==2.3.3
 matplotlib==3.11.1
-ibm_db==3.2.9
+ibm_db==3.3.0
 llama-cpp-python==0.3.14   # imported by the notebook; version matches the langchain recipe
 itables==2.9.1
 scikit-learn==1.9.0

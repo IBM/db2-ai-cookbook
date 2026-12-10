@@ -1,6 +1,6 @@
 # RAG on IBM Db2 12.1.2+ with Haystack, Docling, and local models
 
-> **Last checked 2026-08-12** — verified: 70 chunks ingested, a grounded answer with citations, metadata filtering (10 table chunks, 33 sections) with both model servers stopped, and the grounding check declining an unanswerable question 10 times out of 10.  
+> **Last checked 2026-08-12** — verified: 70 chunks ingested (69 since docling moved to 2.157, checked 2026-12-10), a grounded answer with citations, metadata filtering (10 table chunks, 33 sections) with both model servers stopped, and the grounding check declining an unanswerable question 10 times out of 10.  
 > Checked on: Db2 12.1.5.0 · RHEL 10 · Python 3.12.
 
 [← Db2 AI Cookbook](../../README.md) · [← RAG module](../README.md)
@@ -29,7 +29,7 @@ vector database and nothing but local models:
 models in B2B settings. Any PDF, DOCX, or HTML file works; swap it and re-run.
 
 **Ingestion.** Docling parses the PDF into its real structure, `HybridChunker` splits it on
-section boundaries into 70 chunks sized to the embedding model's token budget, each chunk is
+section boundaries into 69 chunks sized to the embedding model's token budget, each chunk is
 vectorized by the local embedding server, and the text, metadata, and 384-dimension vector land
 in one Db2 table.
 
@@ -145,12 +145,12 @@ data/M-Lean_Article.pdf
   │ converter │ ───▶ │  embedder  │ ───▶ │ writer │ ───▶  Db2 table
   └───────────┘      └────────────┘      └────────┘
    Docling +          llama.cpp :8081      INSERT
-   HybridChunker      384 floats/chunk     70 rows
+   HybridChunker      384 floats/chunk     69 rows
 ```
 
 | # | Component | Haystack class | What it does |
 |---|---|---|---|
-| 1 | `converter` | `DoclingConverter` | Parses the PDF, chunks it with `HybridChunker`, attaches the [filterable metadata](#metadata-filtering-the-other-half-of-the-table) — page, section, `has_table` — via `SimpleMeta`. Out: 70 `Document`s with text and metadata, no vectors yet |
+| 1 | `converter` | `DoclingConverter` | Parses the PDF, chunks it with `HybridChunker`, attaches the [filterable metadata](#metadata-filtering-the-other-half-of-the-table) — page, section, `has_table` — via `SimpleMeta`. Out: 69 `Document`s with text and metadata, no vectors yet |
 | 2 | `embedder` | `OpenAIDocumentEmbedder` | Sends each chunk to the embedding server on `:8081`; fills in `.embedding` (384 floats) |
 | 3 | `writer` | `DocumentWriter` | Hands the Documents to `IBMDb2DocumentStore`, which `INSERT`s them into `HAYSTACK_DOCUMENTS` |
 
@@ -216,7 +216,7 @@ export PYTHONPATH=src
 ```
 
 `ingest` drops and recreates the table each run, so it is always safe to re-run.
-**You should see:** `Stored 70 chunks in HAYSTACK_DOCUMENTS.`
+**You should see:** `Stored 69 chunks in HAYSTACK_DOCUMENTS.`
 
 **How long these take**, measured on this box (16 CPU cores, no GPU) — everything runs on the
 CPU, so none of it is instant:
@@ -364,7 +364,7 @@ Two tabs:
 The Ingestion tab runs in two modes. **Run all at once** is the pipeline as the CLI runs it.
 **Step by step** shows one step at a time, each with a one-line intuition and its own *Run
 step* button. When a step finishes, its card shows a block diagram of what flowed through it
-(PDF file → `DoclingConverter` → 70 Documents, and so on), then one concrete example, input
+(PDF file → `DoclingConverter` → 69 Documents, and so on), then one concrete example, input
 beside output. The example follows a single chunk all the way: the PDF itself (too big to
 show, so an icon), then the chunk's text and metadata with `embedding: None`, then the same
 chunk with its 384-float vector drawn as a strip, then the Db2 row it became, looked up by
@@ -441,8 +441,8 @@ This is the right pairing when Docling does the parsing, rather than Haystack's 
 
 **Why 448 and not bge's full 512.** Docling prepends the section headings to each chunk *after*
 the token budget is applied. At `max_tokens=512` one chunk in this PDF came out at 519 tokens and
-was silently truncated. At 448 the same document yields 70 chunks with a median of 331 tokens and
-a maximum of 456 — all comfortably inside the window.
+was silently truncated. At 448 the same document yields 69 chunks with a median of 328 tokens and
+a maximum of 450 — all comfortably inside the window.
 
 **Why the metadata is trimmed.** Db2 stores document metadata as BSON, which forbids field names
 beginning with `$`. Docling's full `dl_meta` contains `$ref` keys, so `ingest.py` passes a small
@@ -465,7 +465,7 @@ db2 "SELECT COUNT(*) FROM HAYSTACK_DOCUMENTS"
 db2 "SELECT COLNAME, TYPENAME, LENGTH FROM SYSCAT.COLUMNS WHERE TABNAME='HAYSTACK_DOCUMENTS'"
 ```
 
-**You should see:** 70 rows, and the `EMBEDDING` column reported as type `VECTOR` with length
+**You should see:** 69 rows, and the `EMBEDDING` column reported as type `VECTOR` with length
 `384` — Db2 is storing the vectors natively, not as a blob.
 
 You can even run the similarity search in pure SQL, no application involved:
@@ -492,7 +492,7 @@ and they compose.
 | Field | Type | Example |
 | --- | --- | --- |
 | `source` | text | `M-Lean_Article.pdf` |
-| `page_number` · `page_start` · `page_end` | integer | `4` · `4` · `5` — 11 of the 70 chunks straddle a page break |
+| `page_number` · `page_start` · `page_end` | integer | `4` · `4` · `5` — 11 of the 69 chunks straddle a page break |
 | `section` | text | `5. Proposed framework design` |
 | `headings` | text | `5. Proposed framework design > 5.1. Getting more from business data` |
 | `has_table` | boolean | `true` for the 10 chunks that contain a table |

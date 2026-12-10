@@ -67,7 +67,7 @@ Each is one pipeline stage in isolation, so a failure points at one component.
 
 | ID | What it checks | How | Expected |
 | --- | --- | --- | --- |
-| CMP-01 | Docling parses and chunks | Run `DoclingConverter` alone on the sample PDF | **70** `Document`s (this PDF), all with non-empty `content` |
+| CMP-01 | Docling parses and chunks | Run `DoclingConverter` alone on the sample PDF | **69** `Document`s (this PDF), all with non-empty `content` |
 | CMP-02 | Metadata is present and flat | Inspect `doc.meta` of every chunk | Every chunk has `source`, `page_number`/`page_start`/`page_end` (int), `section`, `headings`, `has_table` (bool); **no `dl_meta`**, no key starting with `$`, no nested values |
 | CMP-03 | Chunk budget is respected | Tokenize each chunk with `BAAI/bge-small-en-v1.5` | **Max ≤ 512**; on this PDF median ≈ 331, max ≈ 456 |
 | CMP-04 | Document embedder | `OpenAIDocumentEmbedder.run()` on one Document | `len(doc.embedding) == 384`, all floats |
@@ -87,10 +87,10 @@ Each is one pipeline stage in isolation, so a failure points at one component.
 
 | ID | What it checks | How | Expected |
 | --- | --- | --- | --- |
-| INT-01 | Ingest end to end | `python -m haystack_db2_rag.ingest data/M-Lean_Article.pdf` | `Stored 70 chunks in HAYSTACK_DOCUMENTS.`, exit 0 |
-| INT-02 | Rows landed | `SELECT COUNT(*) FROM HAYSTACK_DOCUMENTS` | **70** |
+| INT-01 | Ingest end to end | `python -m haystack_db2_rag.ingest data/M-Lean_Article.pdf` | `Stored 69 chunks in HAYSTACK_DOCUMENTS.`, exit 0 |
+| INT-02 | Rows landed | `SELECT COUNT(*) FROM HAYSTACK_DOCUMENTS` | **69** |
 | INT-03 | Stored natively as vectors | `SELECT TYPENAME, LENGTH FROM SYSCAT.COLUMNS WHERE COLNAME='EMBEDDING'` | `VECTOR`, `384` |
-| INT-04 | Ingest is re-runnable | Run INT-01 twice, then INT-02 | Still **70**, not 140 — `recreate_table=True` drops first |
+| INT-04 | Ingest is re-runnable | Run INT-01 twice, then INT-02 | Still **69**, not 138 — `recreate_table=True` drops first |
 | INT-05 | Search end to end | `python -m haystack_db2_rag.search "What is M-Lean?"` | Exit 0; prints `Q:`, `A:` with non-empty text, and 3 `Retrieved:` lines |
 | INT-06 | Citations are well-formed | Same output | Each retrieved line has a score, `p.<int>`, and a heading string |
 | INT-07 | SQL-only search works | The `ORDER BY VECTOR_DISTANCE(...)` query from the README | 3 rows, no error — proves the data is usable without Haystack |
@@ -141,7 +141,7 @@ because each has already happened once.
 
 | ID | Bug | Test | Expected |
 | --- | --- | --- | --- |
-| REG-01 | Docling's `$ref` keys break Db2's BSON metadata → **every** insert fails with `SQL0443N … JSON2BSON` | Remove `meta_extractor=SimpleMeta()` and ingest | Ingest fails. With `SimpleMeta`, all 70 rows insert |
+| REG-01 | Docling's `$ref` keys break Db2's BSON metadata → **every** insert fails with `SQL0443N … JSON2BSON` | Remove `meta_extractor=SimpleMeta()` and ingest | Ingest fails. With `SimpleMeta`, all 69 rows insert |
 | REG-02 | A chunk exceeded the 512-token window and was silently truncated | CMP-03 with `EMBED_MAX_TOKENS = 512` | At 512 at least one chunk > 512 tokens on this PDF; at 448, none |
 | REG-03 | `curl -s` treats `/health`'s 503 as ready, so scripts race the model load | `scripts/llama-servers.sh start` from cold, immediately `status` | Reports up only when genuinely ready; never a `KeyError: 'choices'` |
 | REG-04 | llama.cpp build pulls a mismatched prebuilt web UI | Build with the two `-DLLAMA_*_UI=OFF` flags | `Built target llama-server`, no `loading.html` error |
