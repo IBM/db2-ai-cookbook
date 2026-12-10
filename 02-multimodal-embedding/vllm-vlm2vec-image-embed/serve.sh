@@ -16,6 +16,7 @@ nohup vllm serve TIGER-Lab/VLM2Vec-Full \
   --trust-remote-code \
   --chat-template "$(pwd)/vlm2vec_phi3v.jinja" \
   --max-model-len 4096 \
+  --host "${HOST:-127.0.0.1}" \
   --port 8000 \
   > server.log 2>&1 &
 

@@ -1,3 +1,4 @@
+import os
 import re
 from html import escape
 
@@ -8,14 +9,14 @@ from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling_core.types.doc.labels import DocItemLabel
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 converter = DocumentConverter(format_options={
     InputFormat.PDF: PdfFormatOption(pipeline_options=PdfPipelineOptions(do_ocr=False))
 })
-conn = ibm_db.connect("SAMPLE", "", "")
+conn = ibm_db.connect(os.getenv("DB2_DATABASE", "SAMPLE"), "", "")
 app = FastAPI()
 
 CONTENT_LABELS = set(DocItemLabel) - {DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER, DocItemLabel.PICTURE}
@@ -60,9 +61,10 @@ async function save() {
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({url})
   });
+  // Read errors as text: an unhandled server error is not JSON.
+  if (!r.ok) { s.textContent = 'Error: ' + await r.text(); return; }
   const j = await r.json();
-  if (!r.ok) s.textContent = 'Error: ' + JSON.stringify(j);
-  else if (j.duplicate) s.textContent = 'Already saved as id ' + j.id;
+  if (j.duplicate) s.textContent = 'Already saved as id ' + j.id;
   else location.reload();
 }
 </script>
@@ -98,7 +100,10 @@ def save(req: SaveRequest):
 def view_document(doc_id: int):
     stmt = ibm_db.prepare(conn, "SELECT URL, CONTENT FROM DOCUMENTS WHERE ID = ?")
     ibm_db.execute(stmt, (doc_id,))
-    url, content = ibm_db.fetch_tuple(stmt)
+    row = ibm_db.fetch_tuple(stmt)
+    if not row:
+        raise HTTPException(status_code=404, detail="No such document")
+    url, content = row
     return f'{STYLE}<p><a href="/">&larr; home</a></p><p>Source: <a href="{escape(url)}">{escape(url)}</a></p>{marko.convert(content)}'
 
 

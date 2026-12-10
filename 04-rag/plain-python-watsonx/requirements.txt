@@ -1,5 +1,6 @@
 # Pinned to versions that install and import together (verified 2026-07-29).
 ipykernel==7.3.0
+jupyter==1.1.1
 ibm_watsonx_ai==1.6.0
 python-dotenv==1.2.2
 rich==15.0.0

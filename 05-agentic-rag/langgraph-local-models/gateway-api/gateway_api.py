@@ -73,7 +73,7 @@ async def root():
     return {
         "service": "All-in-One RAG API",
         "status": status,
-        "endpoints": ["/ingest", "/search", "/clear", "/health"]
+        "endpoints": ["/ingest", "/search", "/clear", "/health", "/services"]
     }
 
 @app.post("/ingest")
@@ -128,8 +128,7 @@ async def health():
     try:
         sys.path.append(str(parent_dir / "ingestion-api"))
         from ingestion_api import health_check
-        await health_check()
-        services["ingestion"] = "healthy"
+        services["ingestion"] = (await health_check())["status"]
     except Exception as e:
         services["ingestion"] = f"error: {str(e)}"
     
@@ -137,13 +136,12 @@ async def health():
     try:
         sys.path.append(str(parent_dir / "search-api"))
         from search_api import health_check
-        await health_check()
-        services["search"] = "healthy"
+        services["search"] = (await health_check())["status"]
     except Exception as e:
         services["search"] = f"error: {str(e)}"
     
     # Overall status
-    status = "healthy" if all("error" not in str(v) for v in services.values()) else "degraded"
+    status = "healthy" if all(v == "healthy" for v in services.values()) else "degraded"
     
     return {
         "status": status,

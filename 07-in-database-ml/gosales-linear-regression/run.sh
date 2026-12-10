@@ -3,6 +3,7 @@
 # If the gosales-app systemd service is installed, it is managed through systemctl.
 set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PORT="${PORT:-$(sed -n 's/^PORT=//p' "$APP_DIR/.env" 2>/dev/null || true)}"   # same PORT app.py reads
 PORT="${PORT:-5050}"
 PIDFILE=/tmp/idax-demo.pid
 LOG=/tmp/idax-demo.log
@@ -15,7 +16,7 @@ if systemctl cat gosales-app.service >/dev/null 2>&1; then
                 || echo "not running" ;;
     *)        sudo systemctl restart gosales-app
               for _ in {1..25}; do
-                curl -s -o /dev/null "http://localhost:$PORT/" && { echo "ready:  http://$(hostname -f):$PORT/"; exit 0; }
+                curl -s -o /dev/null "http://localhost:$PORT/" && { echo "ready:  http://localhost:$PORT/"; exit 0; }
                 sleep 0.4
               done
               echo "did not come up — see: journalctl -u gosales-app" >&2; exit 1 ;;

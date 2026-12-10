@@ -8,7 +8,7 @@ snippets are cut from that same text by finding each
 
 call in the AST and taking its exact source span. The string literal in that call is
 the same name Haystack reports on the trace span (`haystack.component.name`), so steps
-and snippets line up by construction. Edit ingest.py, reload the page, see the change.
+and snippets line up by construction. Restart the UI after editing ingest.py.
 """
 
 import ast

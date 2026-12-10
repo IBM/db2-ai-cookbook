@@ -405,4 +405,5 @@ def api_predict():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5050")), debug=False)
+    # Localhost only: the app has no login. Set HOST=0.0.0.0 in .env to open it up.
+    app.run(host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "5050")), debug=False)

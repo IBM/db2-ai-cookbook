@@ -8,6 +8,7 @@
 -- which returns VARCHAR instead of VECTOR.
 --
 -- Rerunnable: the DROP reports SQL0204N the first time. Expected.
+-- A rerun also resets the key: set it again, then run only the SELECT (see README).
 -- ===========================================================================
 
 -- Supply the key without editing this file (see the recipe README):
