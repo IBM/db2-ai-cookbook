@@ -361,6 +361,20 @@ Two tabs:
   → `ChatPromptBuilder` → `OpenAIChatGenerator`, then read the answer and the chunks it
   was grounded in. The same four filters the CLI takes are form controls.
 
+The Ingestion tab runs in two modes. **Run all at once** is the pipeline as the CLI runs it.
+**Step by step** shows one step at a time, each with a one-line intuition and its own *Run
+step* button. When a step finishes, its card shows a block diagram of what flowed through it
+(PDF file → `DoclingConverter` → 70 Documents, and so on), then one concrete example, input
+beside output. The example follows a single chunk all the way: the PDF itself (too big to
+show, so an icon), then the chunk's text and metadata with `embedding: None`, then the same
+chunk with its 384-float vector drawn as a strip, then the Db2 row it became, looked up by
+its ID. Only then does the next step appear. Each step runs the real component from
+`build_pipeline()`, taken out and run on its own ([ui/steps.py](ui/steps.py)). The table is
+only replaced at step 3. Either mode can use the bundled sample paper instead of an upload. Once a PDF is chosen, an embedded viewer shows
+it above the steps, using the browser's own PDF viewer, so nothing is fetched from the
+internet. Each sample chunk's page label (`p.4`) jumps the viewer to the page that chunk came
+from.
+
 Every step has a **Show code** disclosure holding that component's own
 `add_component(...)` call, with a short note underneath naming its arguments and what it
 takes in and hands on. Each tab also has a full-source toggle covering the

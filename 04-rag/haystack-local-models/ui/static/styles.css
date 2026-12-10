@@ -223,3 +223,225 @@ pre.code .d { color:#c3a6ff; }        /* decorator */
   font-family:var(--mono); white-space:nowrap; }
 .table-scroll .col-content { min-width:min(34ch, 40vw); }
 .table-scroll .col-section { min-width:min(20ch, 26vw); }
+
+/* ---- run mode switch (Ingestion tab) ---- */
+.modes { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 14px; }
+.mode { font:inherit; font-size:.88rem; font-weight:600; border:1px solid var(--line);
+  background:var(--card); color:var(--muted); padding:7px 15px; border-radius:9px; cursor:pointer; }
+.mode:hover { color:var(--ink); border-color:#c9ced8; }
+.mode[aria-checked="true"] { color:var(--ink); border-color:var(--ink);
+  box-shadow:inset 0 0 0 1px var(--ink); }
+.mode-hint { color:var(--muted); font-size:.86rem; margin-left:6px; flex:1 1 280px; }
+
+.use-sample { margin:10px 0 0; text-align:center; font-size:.88rem; color:var(--muted); }
+.linkish { font:inherit; background:none; border:none; padding:0; cursor:pointer;
+  color:var(--embed); text-decoration:underline; text-underline-offset:2px; }
+.linkish:hover { color:var(--ink); }
+
+/* ---- one-line intuition on every step ---- */
+.step-intuition { margin:4px 0 0; font-size:.93rem; color:var(--ink); max-width:74ch; }
+.intuition-tag { display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.06em;
+  text-transform:uppercase; color:#8a5a00; background:var(--generate-soft);
+  border-radius:5px; padding:1px 6px; margin-right:7px; vertical-align:1px; }
+
+/* ---- step-by-step: the run button and the input/output panels ---- */
+.step[data-state="ready"] { opacity:1; box-shadow:0 2px 14px rgba(20,30,60,.09); }
+.stage-parse[data-state="ready"] { border-left-color:var(--parse); }
+.stage-embed[data-state="ready"] { border-left-color:var(--embed); }
+.stage-store[data-state="ready"] { border-left-color:var(--store); }
+.step-run-slot:empty { display:none; }
+.run-step { padding:8px 16px; font-size:.88rem; margin-top:6px; white-space:nowrap; }
+
+.step-io { margin-top:14px; display:flex; flex-direction:column; gap:12px; }
+.io-label { margin:0 0 8px; font-size:.74rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:.06em; color:var(--muted); }
+.io-label code { text-transform:none; letter-spacing:0; }
+.io-file-icon { font-family:var(--mono); font-size:.68rem; font-weight:700; color:#fff;
+  background:var(--parse); border-radius:4px; padding:2px 5px; }
+
+.doc { border:1px solid var(--line); border-radius:9px; padding:10px 12px; margin-top:8px;
+  background:var(--card); }
+.doc-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+.doc-where { font-size:.86rem; font-weight:600; min-width:0; overflow-wrap:anywhere; }
+.doc-id { margin-left:auto; font-size:.74rem; color:var(--muted); }
+.doc-text { margin:0 0 8px; font-size:.88rem; color:#333a48; white-space:pre-wrap;
+  max-height:9.5em; overflow:auto; }
+.doc-field { display:grid; grid-template-columns:82px 1fr; gap:8px; align-items:baseline;
+  font-size:.8rem; margin-top:4px; }
+.doc-field-name { font-family:var(--mono); color:var(--muted); }
+.kvs { display:flex; flex-wrap:wrap; gap:4px; }
+.kv { font-family:var(--mono); font-size:.74rem; background:#eef0f4; border-radius:5px;
+  padding:1px 6px; overflow-wrap:anywhere; }
+.kv-k { color:var(--muted); margin-right:4px; }
+.kv-k::after { content:":"; }
+.emb-off { font-family:var(--mono); color:var(--bad); font-weight:700; }
+.emb-on { font-family:var(--mono); color:var(--embed); overflow-wrap:anywhere; }
+
+@media (max-width:640px) {
+  .doc-field { grid-template-columns:1fr; gap:2px; }
+  .doc-id { margin-left:0; }
+}
+
+/* ---- step by step: progressive disclosure ----
+   Only the step to run next is on screen; later steps stay hidden until the one before
+   them finishes. Before a session starts, step 1 is shown as a preview. */
+#page-ingest[data-mode="step"] .step[data-state="pending"]:not(:first-child) { display:none; }
+.step.revealed { animation:reveal .35s ease-out; }
+@keyframes reveal { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .step.revealed { animation:none; } }
+
+/* ---- embedded PDF viewer (Ingestion tab) ---- */
+.pdf-card { padding:14px 16px; }
+.pdf-head { display:flex; align-items:baseline; gap:6px 14px; flex-wrap:wrap;
+  cursor:pointer; list-style:none; }
+.pdf-head::-webkit-details-marker { display:none; }
+.pdf-card[open] > .pdf-head { margin-bottom:10px; }
+.pdf-toggle { margin-left:auto; font-size:.84rem; font-weight:600; color:var(--muted);
+  white-space:nowrap; }
+.pdf-toggle::after { content:"▸ Show PDF"; }
+.pdf-card[open] .pdf-toggle::after { content:"▾ Hide PDF"; }
+.pdf-head:hover .pdf-toggle { color:var(--ink); }
+.pdf-card:not([open]) #pdf-hint { display:none; }
+.pdf-foot { margin:8px 0 0; text-align:right; }
+.pdf-foot a { font-size:.86rem; color:var(--embed); }
+.pdf-head h3 { margin:0; display:flex; align-items:center; gap:8px; font-size:1rem;
+  overflow-wrap:anywhere; }
+.pdf-head .muted { font-size:.86rem; flex:1 1 300px; }
+.pdf-frame { display:block; width:100%; height:min(78vh, 820px); border:1px solid var(--line);
+  border-radius:10px; background:#e9ebef; }
+
+.page-jump { font:inherit; font-size:.8rem; font-weight:700; font-family:var(--mono);
+  color:var(--parse); background:var(--parse-soft); border:1px solid var(--parse);
+  border-radius:999px; padding:0 8px; cursor:pointer; }
+.page-jump:hover { background:var(--parse); color:#fff; }
+
+/* ---- step by step: block diagram of what flows through a step ---- */
+.step-io { gap:6px; }
+.step-io > .io-label { margin:6px 0 2px; }
+.flow { display:grid; grid-template-columns:1fr auto 1fr auto 1fr; align-items:stretch; gap:8px; }
+.flow-box { display:flex; align-items:center; gap:10px; border:1.5px solid var(--line);
+  border-radius:10px; padding:10px 12px; background:#fbfcfd; min-width:0; }
+.flow-icon { flex:0 0 auto; display:inline-flex; }
+.flow-text { display:flex; flex-direction:column; min-width:0; font-size:.8rem; color:var(--muted);
+  line-height:1.4; overflow-wrap:anywhere; }
+.flow-text b { color:var(--ink); font-size:.92rem; }
+.flow-op { justify-content:center; text-align:center; border-style:solid; color:#fff; }
+.flow-op .flow-text { color:rgba(255,255,255,.85); align-items:center; }
+.flow-op .flow-text b { color:#fff; font-family:var(--mono); font-size:.86rem; }
+.flow.stage-parse .flow-op { background:var(--parse); border-color:var(--parse); }
+.flow.stage-embed .flow-op { background:var(--embed); border-color:var(--embed); }
+.flow.stage-store .flow-op { background:var(--store); border-color:var(--store); }
+.flow-out { border-color:var(--ok); background:var(--ok-soft); }
+.flow-arrow { align-self:center; width:22px; height:2px; background:#9aa2b1; position:relative; }
+.flow-arrow::after { content:""; position:absolute; right:-1px; top:-4px; border:5px solid transparent;
+  border-left:7px solid #9aa2b1; border-right:0; }
+
+/* ---- step by step: one example, input beside output ---- */
+.ex-head { margin-top:16px !important; }
+.ex-head .muted { text-transform:none; letter-spacing:0; font-weight:500; margin-left:6px; }
+.example { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:8px;
+  align-items:start; }
+.example > .flow-arrow { align-self:center; }
+.ex { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#fbfcfd;
+  min-width:0; }
+.ex-out { border-color:var(--ok); background:var(--card); }
+.ex-side { margin:0 0 6px; font-size:.72rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:.06em; color:var(--muted); }
+.ex-out .ex-side { color:var(--ok); }
+.ex .doc { margin-top:0; border:none; padding:0; background:none; }
+.doc-kind { font-family:var(--mono); font-size:.74rem; font-weight:700; color:var(--muted); }
+.doc-id { font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-left:0; }
+.doc-field { grid-template-columns:72px minmax(0,1fr); }
+.doc-text { max-height:12em; }
+
+.file-ex { display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px;
+  padding:14px 6px; font-size:.86rem; }
+.file-ex-icon svg { width:56px; height:66px; }
+
+.vstrip { display:grid; grid-template-columns:repeat(48, 1fr); gap:1px; margin:2px 0 6px;
+  border:1px solid var(--line); border-radius:4px; overflow:hidden; background:var(--line); }
+.vstrip i { display:block; height:7px; background:#fff; }
+.emb { min-width:0; }
+
+.row-ex-head { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:.86rem; }
+.row-ex-head svg { width:22px; height:24px; }
+.row-kv { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 10px; margin:0;
+  font-size:.8rem; }
+.row-kv dt { font-family:var(--mono); font-size:.72rem; font-weight:700; color:var(--muted);
+  padding-top:1px; }
+.row-kv dd { margin:0; overflow-wrap:anywhere; color:#333a48; }
+.row-kv .col-id, .row-kv .col-embedding { font-family:var(--mono); font-size:.74rem; }
+.row-kv .col-embedding { color:var(--embed); }
+
+@media (max-width:760px) {
+  .flow, .example { grid-template-columns:1fr; }
+  .flow-arrow { justify-self:center; width:2px; height:16px; }
+  .flow-arrow::after { right:-4px; top:auto; bottom:-1px; border:5px solid transparent;
+    border-top:7px solid #9aa2b1; border-bottom:0; }
+}
+
+/* Step mode has no main button: choosing a PDF offers step 1 directly. */
+#page-ingest[data-mode="step"] #ingest-run { display:none; }
+.step-wait { display:inline-block; margin-top:6px; font-size:.84rem; font-weight:600;
+  color:var(--muted); white-space:nowrap; }
+
+/* ---- audit fixes: plain step titles, less noise in step mode ---- */
+.step-key { font-size:.74rem; }
+.step-aside { display:block; font-size:.8rem; color:var(--muted); margin-top:1px; }
+#page-ingest[data-mode="step"] .step-blurb { display:none; }  /* the intuition says it plainly */
+.flow-op .flow-text b { font-family:var(--sans); font-size:.92rem; }
+
+.doc-text-clamp { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+  overflow:hidden; max-height:none; }
+.doc-field-new { background:var(--embed-soft); border-radius:8px; padding:6px 8px;
+  margin:6px -8px 0; }
+.new-tag { display:inline-block; font-family:var(--sans); font-size:.64rem; font-weight:700;
+  text-transform:uppercase; letter-spacing:.05em; color:#fff; background:var(--embed);
+  border-radius:4px; padding:0 5px; margin-left:2px; }
+.kv-more { font-size:.76rem; align-self:center; cursor:help; }
+.page-jump { white-space:nowrap; }
+.row-ex-sub { margin:10px 0 4px; font-size:.78rem; color:var(--muted); }
+.row-kv-derived dt { font-weight:500; }
+.row-kv .col-meta { font-family:var(--mono); font-size:.72rem; }
+
+/* ---- collapsible steps ---- */
+.step-toggle { font:inherit; font-size:.8rem; font-weight:600; color:var(--muted);
+  background:none; border:1px solid var(--line); border-radius:7px; padding:3px 10px;
+  margin-top:6px; cursor:pointer; white-space:nowrap; }
+.step-toggle:hover { color:var(--ink); border-color:#c9ced8; }
+.step-toggle::before { content:"▾ "; }
+.step.collapsed .step-toggle::before { content:"▸ "; }
+.step:has(.step-toggle:not([hidden])) .step-title { cursor:pointer; }
+.step.collapsed .step-io, .step.collapsed .step-code { display:none; }
+.step.collapsed { padding-bottom:12px; }
+
+/* ---- pipeline overview strip (top of the Ingestion tab) ---- */
+.overview { list-style:none; margin:0 0 16px; padding:10px 14px; display:flex; align-items:center;
+  gap:8px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+.overview li { min-width:0; }
+.ov-end { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+.ov-icon svg { width:26px; height:30px; display:block; }
+.ov-text { display:flex; flex-direction:column; line-height:1.25; }
+.ov-text b { font-size:.9rem; }
+.ov-text span { font-size:.76rem; color:var(--muted); white-space:nowrap; }
+.ov-step { flex:1 1 0; display:flex; align-items:center; gap:7px; font-size:.84rem;
+  font-weight:600; line-height:1.25; padding:7px 10px; border-radius:9px; }
+.ov-step.stage-parse { background:var(--parse-soft); }
+.ov-step.stage-embed { background:var(--embed-soft); }
+.ov-step.stage-store { background:var(--store-soft); }
+.ov-num { flex:0 0 auto; width:1.5em; height:1.5em; border-radius:50%; color:#fff;
+  font-size:.74rem; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+.stage-parse .ov-num { background:var(--parse); }
+.stage-embed .ov-num { background:var(--embed); }
+.stage-store .ov-num { background:var(--store); }
+.ov-arrow { flex:0 0 14px; height:2px; background:#9aa2b1; position:relative; }
+.ov-arrow::after { content:""; position:absolute; right:-1px; top:-4px; border:5px solid transparent;
+  border-left:6px solid #9aa2b1; border-right:0; }
+
+@media (max-width:760px) {
+  .overview { flex-direction:column; align-items:stretch; }
+  .ov-step { flex:none; }
+  .ov-arrow { flex:none; width:2px; height:12px; align-self:center; }
+  .ov-arrow::after { right:-4px; top:auto; bottom:-1px; border:5px solid transparent;
+    border-top:6px solid #9aa2b1; border-bottom:0; }
+}

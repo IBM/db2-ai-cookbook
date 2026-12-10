@@ -4,3 +4,7 @@
 # The sample PDF ships with the recipe; anything else you drop in data/ stays out
 data/*
 !data/M-Lean_Article.pdf
+
+# Written by healthcheck.sh
+health.json
+health.log

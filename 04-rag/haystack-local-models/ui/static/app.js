@@ -22,6 +22,8 @@ const md = (s) => esc(s)
 const STEPS = {
   ingest: [
     { name: "converter", type: "DoclingConverter", stage: "parse",
+      title: "Split the PDF into chunks",
+      intuition: "Read the PDF the way a person skims it — by headings, paragraphs and tables — and cut it into chunks of a few paragraphs each.",
       blurb: "Docling reads the PDF's layout, then HybridChunker splits it on the document's own structure — headings and tables — up to a 448-token budget.",
       note: {
         args: [
@@ -32,6 +34,9 @@ const STEPS = {
         io: "PDF path → Documents with text and metadata, no vectors yet",
       } },
     { name: "embedder", type: "OpenAIDocumentEmbedder", stage: "embed",
+      title: "Turn each chunk into a vector",
+      aside: "OpenAI-compatible API, served by a model on this machine. Nothing leaves the host.",
+      intuition: "Turn each chunk into a list of 384 numbers — a point in \"meaning space\" — so chunks about similar ideas get similar numbers.",
       blurb: "Each chunk goes to bge-small-en-v1.5 on :8081 and comes back as 384 numbers.",
       note: {
         args: [
@@ -42,7 +47,9 @@ const STEPS = {
         io: "Documents → the same Documents with `.embedding` set (384 floats each)",
       } },
     { name: "writer", type: "DocumentWriter", stage: "store",
-      blurb: "One row per chunk in Db2: id, content, BSON metadata, and the VECTOR(384, FLOAT32).",
+      title: "Store the chunks in Db2",
+      intuition: "Store each chunk — its text, its metadata and its vector — as one Db2 row, so SQL can find it by meaning or by metadata.",
+      blurb: "One row per chunk in Db2: ID, CONTENT, META (a BLOB holding BSON) and EMBEDDING, a VECTOR(384, FLOAT32).",
       note: {
         args: [
           ["document_store", "already knows the table, the 384 dimensions and COSINE"],
@@ -166,15 +173,20 @@ function renderTimeline(key) {
       <div class="step-head">
         <span class="step-num">${i + 1}</span>
         <div class="step-title">
-          <span class="step-name">${esc(step.type)}</span>
-          <span class="step-key">${esc(step.name)}</span>
+          <span class="step-name">${esc(step.title || step.type)}</span>
+          <span class="step-key">${esc(step.title ? step.type : step.name)}</span>
+          ${step.aside ? `<span class="step-aside">${esc(step.aside)}</span>` : ""}
+          ${step.intuition ? `<p class="step-intuition"><span class="intuition-tag">Intuition</span>${esc(step.intuition)}</p>` : ""}
           <p class="step-blurb">${esc(step.blurb)}</p>
         </div>
         <span class="step-meta">
           <span class="step-detail"></span>
           <span class="step-time"></span>
+          <span class="step-run-slot"></span>
+          <button class="step-toggle" type="button" aria-expanded="true" hidden>Hide details</button>
         </span>
       </div>
+      <div class="step-io" hidden></div>
       <details class="step-code"><summary>Show code</summary>
         <div class="step-code-body"><p class="muted">loading…</p></div>
         ${noteHtml(step.note)}
@@ -187,8 +199,15 @@ function renderTimeline(key) {
 function resetTimeline(key) {
   document.querySelectorAll(`#${key}-timeline .step`).forEach((card) => {
     card.dataset.state = "pending";
+    card.classList.remove("revealed");
+    setCollapsed(card, false);
+    card.querySelector(".step-toggle").hidden = true;
     card.querySelector(".step-detail").textContent = "";
     card.querySelector(".step-time").textContent = "";
+    card.querySelector(".step-run-slot").innerHTML = "";
+    const io = card.querySelector(".step-io");
+    io.innerHTML = "";
+    io.hidden = true;
   });
 }
 
@@ -220,6 +239,25 @@ function applyStep(key, event) {
   card.querySelector(".step-time").textContent = `${event.elapsed.toFixed(2)}s`;
   card.querySelector(".step-detail").textContent = event.detail || "";
 }
+
+// A finished step can be folded down to its title and intuition line. The toggle only
+// appears once the step has something to fold (its input/output panels).
+function setCollapsed(card, collapsed) {
+  card.classList.toggle("collapsed", collapsed);
+  const toggle = card.querySelector(".step-toggle");
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  toggle.textContent = collapsed ? "Show details" : "Hide details";
+}
+
+document.addEventListener("click", (event) => {
+  // The toggle itself, or the step's title area — but never another button or link in it.
+  const toggle = event.target.closest(".step-toggle");
+  const title = !toggle && event.target.closest(".step-title");
+  if (!toggle && (!title || event.target.closest("button, a"))) return;
+  const card = event.target.closest(".step");
+  if (!card || card.querySelector(".step-toggle").hidden) return;
+  setCollapsed(card, !card.classList.contains("collapsed"));
+});
 
 /* --------------------------------------------------------------- job runner ---- */
 
@@ -282,7 +320,8 @@ async function refreshStatus() {
   const index = STATUS.index;
   const indexText = index.error
     ? `<span class="dot-line" title="${esc(index.error)}"><span class="dot dot-down"></span>Db2 unreachable</span>`
-    : `<span class="dot-line"><span class="dot dot-up"></span>${esc(index.table)} · ${index.chunks} chunks</span>`;
+    : `<span class="dot-line"><span class="dot dot-up"></span>${esc(index.table)} · ${index.chunks} rows` +
+      `${index.loaded_at ? ` · loaded ${esc(whenText(index.loaded_at))}` : ""}</span>`;
   host.innerHTML = serverDot("embed", STATUS.embed) + serverDot("chat", STATUS.chat) + indexText;
   updateReplaceWarning();
   return STATUS;
@@ -295,7 +334,16 @@ function updateReplaceWarning() {
   if (index.error) { target.textContent = "Db2 is not reachable right now."; return; }
   if (!index.chunks) { target.textContent = `${index.table} is currently empty.`; return; }
   const sources = index.sources && index.sources.length ? ` from ${index.sources.join(", ")}` : "";
-  target.textContent = `${index.table} currently holds ${index.chunks} chunks${sources}.`;
+  const when = index.loaded_at ? `, loaded ${whenText(index.loaded_at)}` : "";
+  target.textContent = `${index.table} currently holds ${index.chunks} rows (one per chunk)${sources}${when}.`;
+}
+
+// "8:34 AM" for today, "Dec 8, 8:34 AM" otherwise — in the viewer's own time zone.
+function whenText(iso) {
+  const at = new Date(iso);
+  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return at.toDateString() === new Date().toDateString()
+    ? time : `${at.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
 }
 
 /* --------------------------------------------------------------------- tabs ---- */

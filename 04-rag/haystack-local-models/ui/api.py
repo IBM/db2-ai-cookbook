@@ -22,8 +22,8 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -35,10 +35,12 @@ from haystack_db2_rag.trace import collecting, enable_step_tracing
 
 import sample_sql
 import show_code
+import steps
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 UPLOADS = REPO / "data" / "uploads"
+SAMPLE_PDF = REPO / "data" / "M-Lean_Article.pdf"
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 app = FastAPI(title="Db2 + Haystack RAG Demo", docs_url="/docs")
@@ -140,10 +142,12 @@ def require_servers(*needed: str) -> None:
 # ------------------------------------------------------------------------- ingest
 
 
-@app.post("/api/ingest")
-async def start_ingest(file: UploadFile = File(...)):
-    """Upload a PDF and index it. This REPLACES the table — see recreate_table in ingest.py."""
-    require_servers("embedding")
+async def save_upload(file: UploadFile | None, use_sample: bool) -> Path:
+    """The PDF to ingest: the bundled sample paper, or an upload saved to data/uploads/."""
+    if use_sample:
+        return SAMPLE_PDF
+    if file is None:
+        raise HTTPException(400, "Choose a PDF first.")
     name = Path(file.filename or "").name  # strip any directory the browser sent
     if not name.lower().endswith(".pdf"):
         raise HTTPException(400, "Only .pdf files can be ingested.")
@@ -162,8 +166,47 @@ async def start_ingest(file: UploadFile = File(...)):
     if size == 0:
         target.unlink(missing_ok=True)
         raise HTTPException(400, "That file is empty.")
+    return target
 
-    return {"job_id": start_job(lambda: ingest_pdf(str(target))), "filename": name}
+
+@app.post("/api/ingest")
+async def start_ingest(file: UploadFile | None = File(None), sample: bool = Form(False)):
+    """Upload a PDF and index it. This REPLACES the table — see recreate_table in ingest.py."""
+    require_servers("embedding")
+    target = await save_upload(file, sample)
+    return {"job_id": start_job(lambda: ingest_pdf(str(target))), "filename": target.name}
+
+
+@app.get("/api/sample-pdf")
+def sample_pdf():
+    """The bundled sample paper, inline, for the page's PDF viewer. An uploaded PDF needs
+    no route: the browser shows its own copy of the file."""
+    return FileResponse(SAMPLE_PDF, media_type="application/pdf",
+                        filename=SAMPLE_PDF.name, content_disposition_type="inline")
+
+
+# ------------------------------------------------------------ ingest, step by step
+# The same three components, one request each, so the page can show what each one takes
+# in and hands on. See ui/steps.py.
+
+
+@app.post("/api/ingest/steps")
+async def start_step_session(file: UploadFile | None = File(None), sample: bool = Form(False)):
+    """Begin a step-by-step ingest. Runs nothing; returns the first step's input."""
+    target = await save_upload(file, sample)
+    return steps.new_session(target)
+
+
+@app.post("/api/ingest/steps/{session_id}/{name}")
+def run_ingest_step(session_id: str, name: str):
+    """Run one step of a session — only the next one, in order. Writer replaces the table."""
+    if name == "embedder":
+        require_servers("embedding")
+    try:
+        session = steps.claim(session_id, name)
+    except steps.StepError as error:
+        raise HTTPException(409, str(error))
+    return {"job_id": start_job(lambda: steps.run_step(session, name))}
 
 
 # ------------------------------------------------------------------------- search
@@ -200,6 +243,7 @@ def status():
         with open_store() as store:
             index["chunks"] = store.count_documents()
             index["sources"] = [s for s in store.get_metadata_field_unique_values("source") if s]
+        index["loaded_at"] = sample_sql.loaded_at()
     except Exception as error:
         index["error"] = f"{type(error).__name__}: {error}"
     return {

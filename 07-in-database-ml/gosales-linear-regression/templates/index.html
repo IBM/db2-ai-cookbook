@@ -293,7 +293,7 @@
 
 <div class="nav"><div class="in">
   <button class="btn ghost" id="back">← Back</button>
-  <div class="hint">← → arrow keys · <b id="pos">1</b> of 4</div>
+  <div class="hint">← → arrow keys · <b id="pos">1</b> of 4 · <span id="health"></span></div>
   <button class="btn" id="next">Next →</button>
 </div></div>
 
@@ -324,6 +324,18 @@ addEventListener("keydown", e=>{
   if (e.key==="ArrowRight") show(i+1);
   if (e.key==="ArrowLeft") show(i-1);
 });
+
+/* ---------- last health check ---------- */
+async function loadHealth(){
+  const h = await (await fetch("/api/health")).json();
+  if (!h.checked_at) { $("#health").textContent = "Last check: not run yet"; return; }
+  const when = h.checked_at.replace("T"," ").slice(0,16) + " UTC";
+  const failed = h.checks.filter(c=>!c.ok).map(c=>c.name);
+  $("#health").textContent = `Last check: ${when} · ` +
+    (failed.length ? `failing: ${failed.join(", ")}` : `all ${h.checks.length} OK`);
+  $("#health").title = h.checks.map(c=>`${c.ok?"✓":"✗"} ${c.name} — ${c.detail}`).join("\n");
+}
+loadHealth(); setInterval(loadHealth, 60000);
 
 /* ---------- sql highlighting ---------- */
 const KW = /\b(SELECT|FROM|WHERE|CALL|CREATE|TABLE|AS|WITH|DATA|ORGANIZE|BY|ROW|ORDER|COUNT|SUM|CASE|WHEN|THEN|ELSE|END|AVG|ABS|FETCH|FIRST|ROWS|ONLY|AND|NULL|IS)\b/g;
