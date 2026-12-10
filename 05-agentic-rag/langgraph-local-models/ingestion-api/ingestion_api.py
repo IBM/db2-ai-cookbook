@@ -34,7 +34,7 @@ app = FastAPI(
 class IngestRequest(BaseModel):
     """Request model for document ingestion"""
     url: HttpUrl
-    table_name: str = "Documents_EUCLIDEAN"
+    table_name: str = "AI_KNOWLEDGE"
     max_words: int = 200
     overlap_words: int = 50
 
@@ -62,10 +62,7 @@ class ClearResponse(BaseModel):
 try:
     nlp = spacy.load("en_core_web_sm")
 except OSError:
-    raise HTTPException(
-        status_code=500, 
-        detail="spaCy English model not found. Install with: python -m spacy download en_core_web_sm"
-    )
+    raise RuntimeError("spaCy model en_core_web_sm not found. Run `uv sync` in this service's folder.")
 
 # ============================================================================
 # HELPER FUNCTIONS
@@ -103,7 +100,14 @@ def get_embeddings():
 def chunk_text(text, max_words=200, overlap_words=50):
     """Split text into overlapping chunks using sentence boundaries"""
     doc = nlp(text)
-    sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
+    sentences = []
+    for sent in doc.sents:
+        words = sent.text.split()
+        if len(words) <= max_words:
+            if words:
+                sentences.append(sent.text.strip())
+        else:  # longer than a whole chunk: cut it into chunk-sized pieces
+            sentences += [" ".join(words[k:k + max_words]) for k in range(0, len(words), max_words)]
     
     chunks = []
     current_chunk = []
@@ -132,7 +136,11 @@ def chunk_text(text, max_words=200, overlap_words=50):
                 overlap.insert(0, s)
                 overlap_len += len(s.split())
                 j -= 1
-                
+
+            # If the overlap leaves no room for the next sentence, drop it
+            if overlap_len + sentence_length > max_words:
+                overlap, overlap_len = [], 0
+
             current_chunk = overlap
             current_length = overlap_len
 
@@ -157,18 +165,6 @@ def drop_table(connection, table_name):
     cursor = connection.cursor()
     try:
         cursor.execute(f"DROP TABLE {table_name}")
-        connection.commit()
-        cursor.close()
-        return True
-    except Exception as e:
-        cursor.close()
-        raise e
-
-def truncate_table(connection, table_name):
-    """Remove all rows from table but keep table structure"""
-    cursor = connection.cursor()
-    try:
-        cursor.execute(f"TRUNCATE TABLE {table_name} IMMEDIATE")
         connection.commit()
         cursor.close()
         return True
@@ -254,11 +250,7 @@ async def ingest_document(request: IngestRequest):
 @app.post("/clear", response_model=ClearResponse)
 async def clear_table(request: ClearRequest):
     """
-    Clear/delete a vector database table
-    
-    Options:
-    - Drop table completely (if confirm=True)
-    - Truncate table (remove all rows, keep structure)
+    Drop a vector database table. Requires confirm=True.
     """
     try:
         if not request.confirm:

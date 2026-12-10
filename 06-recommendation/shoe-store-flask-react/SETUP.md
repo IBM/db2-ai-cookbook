@@ -227,12 +227,6 @@ cd <cookbook>/06-recommendation/shoe-store-flask-react/frontend
 npm install
 ```
 
-If npm aborts on peer-dependency conflicts (React 19 against some of the carousel packages), use:
-
-```bash
-npm install --force
-```
-
 Start the dev server bound to all interfaces so it is reachable from outside the VM:
 
 ```bash
@@ -247,7 +241,8 @@ Vite prints a `Local:` URL and one `Network:` URL per interface.
 
 Nothing to configure. The React components call the API with relative paths and Vite proxies
 `/api` to Flask ([frontend/vite.config.ts](frontend/vite.config.ts)), so the backend host is not
-baked into the frontend source. Any address that reaches port 5173 works:
+baked into the frontend source. Any IP address that reaches port 5173 works;
+to use a host name, list it in `ALLOWED_HOSTS` first (comma-separated):
 
 | How you access the app | Open |
 |---|---|
@@ -258,8 +253,7 @@ baked into the frontend source. Any address that reaches port 5173 works:
 Port 5000 never needs to be forwarded or opened — the browser does not contact it. Flask binds
 `127.0.0.1:5000`, so you can curl it directly on the VM for debugging.
 
-If you move the backend off port 5000, set `BACKEND_PORT` for both the run scripts and Vite; the
-proxy target reads it:
+To move the backend off port 5000, set `BACKEND_PORT`; Flask and the Vite proxy both read it:
 
 ```bash
 BACKEND_PORT=5001 ./run.sh
@@ -313,19 +307,19 @@ The export includes three idempotent scripts that automate sections 4–6 once t
 | `./setup_and_run.sh` | One-shot setup + start. `--skip-db` skips the SQL load. |
 
 ```bash
-./setup.sh          # first run stops after copying .env.example → .env so you can add the password
+./setup.sh          # first run stops after the DB load and backend setup, so you can fill in backend/.env
 $EDITOR backend/.env
-./setup.sh          # finishes venv, deps, npm install, DB load
+./setup.sh          # finishes: npm install
 ./run.sh            # starts both services, prints the URL to open
 ```
 
 Logs: `/tmp/recnodejs-{backend,frontend}.log`. PID files: `/tmp/recnodejs-{backend,frontend}.pid`.
 
-Overridable via environment: `BACKEND_PORT` (5000), `FRONTEND_PORT` (5173), `DB2_PROFILE` (`/home/db2inst1/sqllib/db2profile`), `LOG_DIR` (`/tmp`).
+Overridable via environment: `BACKEND_PORT` (5000), `FRONTEND_PORT` (5173), `ALLOWED_HOSTS` (none), `DB2_PROFILE` (`/home/db2inst1/sqllib/db2profile`), `LOG_DIR` (`/tmp`).
 
 **Paths to check on a new VM:** the scripts default `DB2_PROFILE` to `/home/db2inst1/sqllib/db2profile`. If the instance owner or home directory differs, export `DB2_PROFILE=/path/to/db2profile` before running them.
 
-`run.sh`'s `print_urls` lists every address that reaches the frontend. All of them work — the proxy means there is no second host to keep in step.
+`run.sh`'s `print_urls` lists every address that reaches the frontend. All of them work as IP addresses — the proxy means there is no second host to keep in step.
 
 ---
 
@@ -341,7 +335,6 @@ Overridable via environment: `BACKEND_PORT` (5000), `FRONTEND_PORT` (5173), `DB2
 | `db2: command not found` in a script | `db2profile` not sourced | `source /home/db2inst1/sqllib/db2profile`, or set `DB2_PROFILE` |
 | Page loads, no products, browser console shows failed XHR | Backend down, or Vite started before `vite.config.ts` was in place | `./run.sh --status`; restart with `./run.sh --stop && ./run.sh` |
 | Page won't load from another machine | Vite not bound to `0.0.0.0`, or firewall | `npm run dev -- --host`; open port 5173 |
-| `npm install` peer-dependency errors | React 19 vs. older carousel packages | `npm install --force` |
 | `unbound variable` when sourcing `db2profile` under `set -u` | `db2profile` references AIX-only vars | The scripts pre-bind them; if scripting by hand, pre-set `LIBPATH`, `SHLIB_PATH`, `LD_LIBRARY_PATH_32`, `LD_LIBRARY_PATH_64` to empty |
 
 ---
@@ -352,7 +345,7 @@ Overridable via environment: `BACKEND_PORT` (5000), `FRONTEND_PORT` (5173), `DB2
 |---|---|
 | `backend/.venv/` | §5 — `uv venv` + `uv pip install -r requirements.txt` |
 | `frontend/node_modules/` | §6 — `npm install` |
-| `backend/.env` | §5 — `cp .env.example .env`, then fill in the password |
+| `backend/.env` | §5 — `cp .env.example .env`, then fill in the user and password |
 | `__pycache__/`, `.DS_Store` | Nothing — build/OS noise |
 
 Everything else, including both CSV data files (≈7 MB), is in the repo. There are no other external downloads at runtime.

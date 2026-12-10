@@ -632,10 +632,11 @@ src/hybrid_search/   core.py (engine + fusion) · evalset.py (golden-set resolve
 scripts/   services: 0_start-services.sh · 3_stop-services.sh
            pipeline: preflight.sh · 1_ingest.sql · 2_search.sql
            quality:  eval.py · smoke-test.sh
-           corpus:   build_chunk_text.py · fetch_covers.py · fetch_descriptions.py  (regenerate data/corpus.csv)
+           corpus:   build_chunk_text.py · filter_eval_candidates.py · fetch_covers.py · fetch_descriptions.py  (regenerate data/corpus.csv)
            query-understanding/ · rerank/   (optional; off by default)
 data/      corpus.csv (the audiobook corpus) · eval/golden_set.json (eval queries)
 ui/        run.sh · build_*.sh · api.py · static/ (Start · Search · Demo · Eval · Architecture)
+experiments/  llm-vs-reranker.md
 tests/     README.md + test_*.py  (skip cleanly without Db2 / browser)
 docs/      eval-results.md
 ```

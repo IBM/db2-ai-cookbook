@@ -2,7 +2,8 @@
 # Check every piece the app needs, fix what a restart can fix, record the result.
 # Run hourly by gosales-health.timer; writes health.json, which the app shows.
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-URL="http://$(hostname -f):${PORT:-5050}"
+PORT="${PORT:-$(sed -n 's/^PORT=//p' "$APP_DIR/.env" 2>/dev/null || true)}"   # same PORT app.py reads
+URL="http://localhost:${PORT:-5050}"
 . "$HOME/sqllib/db2profile"
 
 checks=()   # "name|ok|detail"

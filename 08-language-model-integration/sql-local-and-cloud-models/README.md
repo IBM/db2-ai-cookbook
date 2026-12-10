@@ -31,11 +31,13 @@ flowchart LR
 
 ## Quick start
 
-The on-prem script needs no key and no account. Start a llama.cpp embedding server, then:
+The on-prem script needs no key and no account. [Download the model](#getting-the-local-model), start a
+[llama.cpp](https://github.com/ggml-org/llama.cpp) embedding server, then:
 
 ```bash
-llama-server -m bge-small-en-v1.5-q8_0.gguf \
+llama-server -m ~/models/bge-small-en-v1.5/bge-small-en-v1.5-q8_0.gguf \
   --embedding --pooling cls --ctx-size 512 --host 127.0.0.1 --port 8085 &
+until curl -sf -o /dev/null http://127.0.0.1:8085/health; do sleep 1; done
 
 db2 -tvf 1-embed-onprem.sql
 ```
@@ -45,8 +47,23 @@ and supply it **without editing the files** — see [Supplying the API key](#sup
 
 ```bash
 db2 -tvf 2-embed-cloud.sql      # registers the model, then fails on the placeholder key
+db2 connect to SAMPLE
 db2 -v "ALTER EXTERNAL MODEL EMBED_GEMINI SET KEY 'your-key'"
-db2 -tvf 2-embed-cloud.sql      # now returns the vector
+db2 "SELECT VECTOR_DIMENSION_COUNT(v) AS dims, SUBSTR(VECTOR_SERIALIZE(v), 1, 60) AS vector_prefix
+  FROM (VALUES TO_EMBEDDING(CAST('What is IBM Db2?' AS VARCHAR(200)) USING EMBED_GEMINI)) AS t(v)"
+```
+
+> **Don't rerun the script after setting the key.** It drops and recreates the model, which puts the
+> placeholder back. Run the `SELECT` on its own, as above.
+
+`3-generate-cloud.sql` works the same way, with `GEN_GEMINI`:
+
+```bash
+db2 -tvf 3-generate-cloud.sql
+db2 connect to SAMPLE
+db2 -v "ALTER EXTERNAL MODEL GEN_GEMINI SET KEY 'your-key'"
+db2 "SELECT TEXT_GENERATION(CAST('What is IBM Db2?' AS VARCHAR(200)) USING GEN_GEMINI) AS answer
+  FROM SYSIBM.SYSDUMMY1"
 ```
 
 ## Expected output
@@ -156,7 +173,7 @@ db2 -v "ALTER EXTERNAL MODEL GEN_GEMINI  SET KEY 'your-real-key'"
 
 `SET` is required — `ALTER EXTERNAL MODEL … KEY …` is a syntax error. Db2 keeps the key and never
 exposes it through `SYSCAT.EXTERNALMODELS`, so after this the key exists nowhere in the working
-tree. Run it from a shell whose history you control.
+tree. Rerunning a script recreates the model with the placeholder, so set the key again after that. Run it from a shell whose history you control.
 
 If you would rather edit the files, edit them — but then treat both as secrets, and note that
 `db2 -tvf` echoes each statement as it runs, key included. Use `db2 -tf` to suppress the echo.

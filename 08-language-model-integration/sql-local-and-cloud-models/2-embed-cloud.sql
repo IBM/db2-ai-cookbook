@@ -18,6 +18,7 @@
 -- certificate setup; Db2's own client does the TLS handshake.
 --
 -- Rerunnable: the DROP reports SQL0204N the first time. Expected.
+-- A rerun also resets the key: set it again, then run only the SELECT (see README).
 -- ===========================================================================
 
 CONNECT TO SAMPLE;

@@ -71,10 +71,9 @@ Two things you will notice, both by design:
 - **Site-specific navigation survives.** The Wikipedia copy still begins with `## Contents`,
   `move to sidebar`, `hide`. `clean_chrome()` filters only *universal* UI labels; tuning it per
   site would make the rules brittle. Cleaning that up is a good first change to make.
-- **Failed fetches are stored, not rejected.** Point it at a URL that 404s and you get a row —
-  a 941-byte document titled `Page Not Found`. Nothing checks the HTTP status. In a personal
-  capture tool a wrong save is cheap to delete, but it is worth knowing before you trust the
-  corpus.
+- **Some error pages are stored.** A URL that returns an HTTP error is rejected, and the page shows
+  the error. But some sites return a "not found" page with a normal status, and that gets saved like
+  any article. A wrong save is cheap to delete, but worth knowing before you trust the corpus.
 
 To confirm the row landed in Db2:
 
@@ -150,10 +149,10 @@ markers, so nothing is interpolated into a statement.
 | --- | --- | --- |
 | `Error: .venv not found` | `run.sh` looks for the venv at the recipe root | `cd 04-rag/second-brain-app && python3.12 -m venv .venv` |
 | First save hangs for minutes | Docling is downloading its layout models | Wait it out once; later runs are fast |
-| `SQLSTATE=42704` on `DOCUMENTS` | Schema never applied | `db2 -tf stages/01-db2/schema.sql` |
+| `SQLSTATE=42704` on `DOCUMENTS` | Schema never applied | `db2 connect to SAMPLE`, then `db2 -tf stages/01-db2/schema.sql` |
 | `SQL1032N No start database manager` | Db2 is not running | `db2start` |
-| Save returns 500 on a PDF that looks fine | The pipeline runs with `do_ocr=False`, so scanned/image-only PDFs yield no text | Use a PDF with a text layer, or enable OCR in `PdfPipelineOptions` |
-| Port 8000 already in use | A previous stage is still running | `run.sh` stops it for you; otherwise `fuser -k 8000/tcp` |
+| Save fails, or saves an empty document, for a PDF that looks fine | The pipeline runs with `do_ocr=False`, so scanned/image-only PDFs yield no text | Use a PDF with a text layer, or enable OCR in `PdfPipelineOptions` |
+| Port 8000 already in use | A previous stage is still running, or another recipe is using the port | `run.sh` stops a previous stage for you; stop the other recipe yourself |
 | `SQL0613N ... URL... is too long` applying the schema | `UNIQUE` builds an index, and Db2 caps index key length by page size — 1024 bytes at 4K, 2048 at 8K | The shipped schema uses `VARCHAR(2000)`, which fits an 8K database. On a 4K database lower it to `VARCHAR(1000)`, or create the database with a larger page size |
 | A saved document is titled `Page Not Found` | The fetch returned an error page and it was stored anyway | `DELETE FROM DOCUMENTS WHERE ID = n`, then check the URL resolves |
 

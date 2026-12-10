@@ -34,8 +34,10 @@ async function save() {
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({url})
   });
+  // Read errors as text: an unhandled server error is not JSON.
+  if (!r.ok) { s.textContent = 'Error: ' + await r.text(); return; }
   const j = await r.json();
-  s.textContent = r.ok ? 'Saved: ' + j.file : 'Error: ' + JSON.stringify(j);
+  s.textContent = 'Saved: ' + j.file;
 }
 </script>
 """

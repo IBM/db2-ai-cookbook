@@ -13,7 +13,7 @@
 #
 # Env: PORT (UI, default 8000), HOST (UI bind, default 127.0.0.1 — see ui/run.sh before
 # changing it: the UI has no authentication). Once installed, both default to the values
-# in the installed unit. This machine runs it with HOST=0.0.0.0, like its other demos.
+# in the installed unit.
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -133,7 +133,7 @@ uninstall_units() {
 
 start() {
   if installed; then
-    sudo systemctl start "${SERVICES[@]}"
+    sudo systemctl start "${SERVICES[@]}" rag-haystack-health.timer
   else
     "$APP_DIR/scripts/llama-servers.sh" start
     if ! curl -sf -m 10 -o /dev/null "$UI_URL"; then
@@ -146,7 +146,8 @@ start() {
 
 stop() {
   if installed; then
-    sudo systemctl stop "${SERVICES[@]}"
+    # The timer too, or the next health check would start everything again.
+    sudo systemctl stop rag-haystack-health.timer "${SERVICES[@]}"
   else
     "$APP_DIR/scripts/llama-servers.sh" stop
     fuser -k "$PORT/tcp" >/dev/null 2>&1 && echo "  stopped UI :$PORT" || echo "  nothing on :$PORT"

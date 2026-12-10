@@ -37,6 +37,7 @@ FRONTEND_PIDFILE="$LOG_DIR/recnodejs-frontend.pid"
 DB2_PROFILE="${DB2_PROFILE:-/home/db2inst1/sqllib/db2profile}"
 BACKEND_PORT="${BACKEND_PORT:-5000}"
 FRONTEND_PORT="${FRONTEND_PORT:-5173}"
+export BACKEND_PORT   # run.py and vite.config.ts both read it
 
 log()  { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*" >&2; }
@@ -125,7 +126,7 @@ setup_backend() {
   if [[ ! -f .env ]]; then
     if [[ -f .env.example ]]; then
       cp .env.example .env
-      warn ".env created from .env.example — edit it with your Db2 password before re-running."
+      warn ".env created from .env.example — edit it with your Db2 user and password before re-running."
       exit 1
     else
       die "No .env and no .env.example to copy from"
@@ -186,7 +187,7 @@ start_frontend() {
   fi
   log "Starting frontend on port $FRONTEND_PORT (log: $FRONTEND_LOG)"
   cd "$FRONTEND_DIR"
-  nohup npm run dev -- --host >"$FRONTEND_LOG" 2>&1 &
+  nohup npm run dev -- --host --port "$FRONTEND_PORT" --strictPort >"$FRONTEND_LOG" 2>&1 &
   echo $! >"$FRONTEND_PIDFILE"
   cd - >/dev/null
 

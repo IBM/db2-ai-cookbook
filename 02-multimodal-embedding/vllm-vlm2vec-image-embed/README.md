@@ -1,7 +1,6 @@
 # vLLM VLM2Vec → Db2 vector store
 
-> **Not checked** — vLLM needs a GPU; not exercised in the last QA pass.  
-> Checked on: Db2 12.1.5.0 · RHEL 10 · Python 3.12.
+> **Not checked** in the last QA pass — it needs a source build and a multi-gigabyte model download.
 
 > Embed an image with **VLM2Vec-Full** on a local, CPU-only [vLLM](https://docs.vllm.ai) server, then store the image and its 3072-dim vector in a Db2 `VECTOR` column — ready for SQL similarity search.
 
@@ -138,7 +137,8 @@ FETCH FIRST 5 ROWS ONLY;
 The vLLM server and Db2 don't have to live on the same machine as the script — everything is read from `.env` (copy `.env.example`):
 
 ```ini
-# If the vLLM server is on another host:
+# If the vLLM server is on another host (start it there with HOST=0.0.0.0 ./serve.sh;
+# by default it only accepts local requests, and it has no login):
 VLLM_URL=http://vllm-host:8000/v1/embeddings
 
 # If Db2 is on another host (presence of DB2_HOSTNAME switches to a remote TCP connection):

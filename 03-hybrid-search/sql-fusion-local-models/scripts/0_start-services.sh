@@ -42,10 +42,9 @@ else
   echo "Embeddings: starting on :${EMBED_PORT} (log: /tmp/llama-server.log)"
 fi
 
-# Cross-encoder reranker (its own llama-server; used by live search when RERANK_ON=1
-# or the Search tab's Rerank button). Started only when the model is downloaded, so
-# machines that don't use reranking are unaffected. Set RERANK_ON=1 in .env to apply
-# it to every search.
+# Cross-encoder reranker (its own llama-server; used by the Search tab's Rerank
+# button, or /api/search with RERANK_ON=1). Started only when the model is downloaded, so
+# machines that don't use reranking are unaffected.
 RERANK_PORT="${RERANK_PORT:-8087}"
 RERANK_GGUF="${RERANK_GGUF:-$HOME/models/bge-reranker-v2-m3/bge-reranker-v2-m3-Q4_K_M.gguf}"
 if curl -s -o /dev/null "http://127.0.0.1:${RERANK_PORT}/health"; then

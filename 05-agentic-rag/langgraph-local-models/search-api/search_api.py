@@ -26,7 +26,10 @@ load_dotenv(parent_dir / ".env")
 
 # Global variables
 llm = None
-graph = None
+
+# How many times a rejected retrieval may rewrite the question and try again
+MAX_REWRITES = 2
+NO_ANSWER = "The ingested documents do not answer this question."
 
 # ============================================================================
 # DATA MODELS
@@ -41,6 +44,10 @@ class SearchResponse(BaseModel):
     """Response model for search API"""
     success: bool
     answer: str
+
+class SearchState(MessagesState):
+    """Graph state: the conversation, plus how often the question was rewritten"""
+    rewrites: int
 
 class GradeDocuments(BaseModel):
     """Grade documents using a binary score for relevance check."""
@@ -68,40 +75,35 @@ def get_embeddings():
     
     raise FileNotFoundError("Embedding model not found in ../models/ directory")
 
-@tool
-def retriever_tool(query: str) -> str:
-    """Retrieve relevant documents from vector database"""
-    try:
+def make_retriever_tool(table_name: str):
+    """Build the retrieval tool for one vector table"""
+
+    @tool
+    def retriever_tool(query: str) -> str:
+        """Retrieve relevant documents from vector database"""
         connection = get_db_connection()
-        embeddings = get_embeddings()
-        
-        vectorstore = DB2VS(
-            client=connection,
-            table_name="AI_KNOWLEDGE",  # Default table
-            embedding_function=embeddings
-        )
-        
-        docs = vectorstore.similarity_search(query, k=3)
-        connection.close()
-        
+        try:
+            vectorstore = DB2VS(
+                client=connection,
+                table_name=table_name,
+                embedding_function=get_embeddings()
+            )
+            docs = vectorstore.similarity_search(query, k=3)
+        finally:
+            connection.close()
+
         if not docs:
             return "No relevant documents found."
-        
+
         return "\n\n".join([f"Document {i+1}:\n{doc.page_content}" for i, doc in enumerate(docs)])
-        
-    except Exception as e:
-        return f"Error retrieving documents: {str(e)}"
+
+    return retriever_tool
 
 # ============================================================================
 # WORKFLOW NODES
 # ============================================================================
 
-def generate_query_or_respond(state: MessagesState):
-    """Decide whether to retrieve documents or respond directly"""
-    response = llm.bind_tools([retriever_tool]).invoke(state["messages"])
-    return {"messages": [response]}
-
-def grade_documents(state: MessagesState) -> Literal["generate_answer", "rewrite_question"]:
+def grade_documents(state: SearchState) -> Literal["generate_answer", "rewrite_question", "give_up"]:
     """Grade document relevance"""
     question = state["messages"][0].content
     context = state["messages"][-1].content
@@ -110,17 +112,19 @@ def grade_documents(state: MessagesState) -> Literal["generate_answer", "rewrite
     
     response = llm.with_structured_output(GradeDocuments).invoke([{"role": "user", "content": prompt}])
     
-    return "generate_answer" if response.binary_score == "yes" else "rewrite_question"
+    if response.binary_score == "yes":
+        return "generate_answer"
+    return "rewrite_question" if state["rewrites"] < MAX_REWRITES else "give_up"
 
-def rewrite_question(state: MessagesState):
+def rewrite_question(state: SearchState):
     """Rewrite the question for better retrieval"""
     question = state["messages"][0].content
     prompt = f"Rewrite this question for better search results: {question}"
     
     response = llm.invoke([{"role": "user", "content": prompt}])
-    return {"messages": [{"role": "user", "content": response.content}]}
+    return {"messages": [{"role": "user", "content": response.content}], "rewrites": state["rewrites"] + 1}
 
-def generate_answer(state: MessagesState):
+def generate_answer(state: SearchState):
     """Generate final answer"""
     question = state["messages"][0].content
     context = state["messages"][-1].content
@@ -129,26 +133,39 @@ def generate_answer(state: MessagesState):
     response = llm.invoke([{"role": "user", "content": prompt}])
     return {"messages": [response]}
 
-def build_graph():
-    """Build the workflow graph"""
-    workflow = StateGraph(MessagesState)
-    
+def give_up(state: SearchState):
+    """Stop after MAX_REWRITES instead of answering from irrelevant documents"""
+    return {"messages": [{"role": "assistant", "content": NO_ANSWER}]}
+
+def build_graph(table_name: str):
+    """Build the workflow graph over one vector table"""
+    retriever_tool = make_retriever_tool(table_name)
+
+    def generate_query_or_respond(state: SearchState):
+        """Decide whether to retrieve documents or respond directly"""
+        response = llm.bind_tools([retriever_tool]).invoke(state["messages"])
+        return {"messages": [response]}
+
+    workflow = StateGraph(SearchState)
+
     workflow.add_node(generate_query_or_respond)
     workflow.add_node("retrieve", ToolNode([retriever_tool]))
     workflow.add_node(rewrite_question)
     workflow.add_node(generate_answer)
-    
+    workflow.add_node(give_up)
+
     workflow.add_edge(START, "generate_query_or_respond")
     workflow.add_conditional_edges("generate_query_or_respond", tools_condition, {"tools": "retrieve", END: END})
     workflow.add_conditional_edges("retrieve", grade_documents)
-    workflow.add_edge("generate_answer", END)
     workflow.add_edge("rewrite_question", "generate_query_or_respond")
-    
+    workflow.add_edge("generate_answer", END)
+    workflow.add_edge("give_up", END)
+
     return workflow.compile()
 
 def initialize_components():
     """Initialize LLM and graph"""
-    global llm, graph
+    global llm
     
     # Test Watsonx connection
     try:
@@ -165,8 +182,6 @@ def initialize_components():
         
     except Exception as e:
         raise e
-    
-    graph = build_graph()
 
 # ============================================================================
 # FASTAPI APPLICATION
@@ -187,35 +202,14 @@ async def startup_event():
 async def search(request: SearchRequest):
     """Perform intelligent search using Agentic RAG"""
     try:
-        if graph is None:
+        if llm is None:
             raise HTTPException(status_code=503, detail="Service not initialized")
         
-        initial_state = {"messages": [{"role": "user", "content": request.query}]}
-        
-        final_answer = ""
-        try:
-            for chunk in graph.stream(initial_state):
-                for node, update in chunk.items():
-                    if node == "generate_answer" and update.get("messages"):
-                        final_answer = update["messages"][-1].content
-                        break
-        except Exception as graph_error:
-            # Fallback: try direct retrieval without the full workflow
-            try:
-                retrieved_docs = retriever_tool.invoke({"query": request.query})
-                
-                # Simple prompt for answer generation
-                simple_prompt = f"Based on this context, answer the question briefly:\n\nQuestion: {request.query}\n\nContext: {retrieved_docs}"
-                
-                response = llm.invoke([{"role": "user", "content": simple_prompt}])
-                final_answer = response.content
-                
-            except Exception as fallback_error:
-                raise HTTPException(
-                    status_code=500, 
-                    detail=f"Both main workflow and fallback failed. Watsonx error: {str(graph_error)}"
-                )
-        
+        state = build_graph(request.table_name).invoke(
+            {"messages": [{"role": "user", "content": request.query}], "rewrites": 0}
+        )
+        final_answer = state["messages"][-1].content
+
         if not final_answer:
             raise HTTPException(status_code=500, detail="No answer generated")
         
@@ -257,7 +251,7 @@ async def health_check():
         status["embeddings"] = f"error: {str(e)}"
     
     # Overall status
-    if all("error" not in str(v) for v in status.values() if v != "Search API"):
+    if all(not str(v).startswith(("error", "not_initialized")) for v in status.values() if v != "Search API"):
         status["status"] = "healthy"
     else:
         status["status"] = "unhealthy"
@@ -269,7 +263,7 @@ async def test_retrieval():
     """Test document retrieval without full workflow"""
     try:
         test_query = "test query"
-        result = retriever_tool.invoke({"query": test_query})
+        result = make_retriever_tool("AI_KNOWLEDGE").invoke({"query": test_query})
         return {"success": True, "retrieved_docs": result}
     except Exception as e:
         return {"success": False, "error": str(e)}

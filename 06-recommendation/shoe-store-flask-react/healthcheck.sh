@@ -3,7 +3,7 @@
 # Run hourly by shoe-health.timer; writes health.json, which the app header shows.
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="http://localhost:${BACKEND_PORT:-5000}"
-FRONTEND="http://$(hostname -f):${FRONTEND_PORT:-5173}"
+FRONTEND="http://${FRONTEND_HOST:-localhost}:${FRONTEND_PORT:-5173}"
 . "$HOME/sqllib/db2profile"
 
 checks=()   # "name|ok|detail"
@@ -36,7 +36,8 @@ backend_ok() { curl -s -m 20 "$BACKEND/api/products/ZEN-5999/recommendations" | 
 if ! backend_ok; then sudo -n systemctl restart shoe-backend; sleep 3; fi
 backend_ok && record "Backend (Flask)" true "$BACKEND" || record "Backend (Flask)" false "no answer at $BACKEND"
 
-# 7. Frontend — the page, and the API through its proxy, at the full host name.
+# 7. Frontend — the page, and the API through its proxy. Set FRONTEND_HOST to test a
+#    host name instead of localhost; Vite must allow it (ALLOWED_HOSTS).
 frontend_ok() { curl -s -m 20 "$FRONTEND/" | grep -q 'id="root"' && curl -s -m 20 "$FRONTEND/api/products" | grep -q '"SKU"'; }
 if ! frontend_ok; then sudo -n systemctl restart shoe-frontend; sleep 5; fi
 frontend_ok && record "Frontend (Vite)" true "$FRONTEND" || record "Frontend (Vite)" false "no answer at $FRONTEND"

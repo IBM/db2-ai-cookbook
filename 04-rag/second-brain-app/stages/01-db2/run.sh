@@ -31,7 +31,7 @@ fi
 # (CLP exit code 2) on re-runs when the table already exists; treat that
 # as success. Exit codes >2 are real errors and should propagate.
 source ~/sqllib/db2profile
-db2 connect to "${DB2_DATABASE:-SAMPLE}" > /dev/null
+db2 connect to "${DB2_DATABASE:-SAMPLE}"
 set +e
 db2 -tf "$SCRIPT_DIR/schema.sql"
 schema_status=$?

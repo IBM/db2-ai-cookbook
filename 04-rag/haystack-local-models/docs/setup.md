@@ -107,7 +107,8 @@ db2 get dbm cfg | grep SVCENAME
 ```
 
 **You should see:** `DB2START processing was successful`, and an `SVCENAME` value — the port (or
-service name) the instance listens on. Note it; it goes in `.env` as `DB2_PORT`. On this box it
+service name) the instance listens on. If it is a name, look up its number in `/etc/services`:
+`.env` needs the number, as `DB2_PORT`. On this box it
 is `50000`.
 
 **2.2 — Create the `SAMPLE` database** (any database works — `SAMPLE` is just the default in
@@ -304,6 +305,6 @@ proves the credentials can write. If the Db2 line fails instead, the **last line
 traceback names the cause (`SQL30082N`, `SQL1032N`, …); look it up in
 [Troubleshooting](troubleshooting.md).
 
-That's the one-time setup — **everything below is the day-to-day workflow.**
+That's the one-time setup — next is the [day-to-day workflow](../README.md#run-the-pipeline-ingest--search).
 
 ---

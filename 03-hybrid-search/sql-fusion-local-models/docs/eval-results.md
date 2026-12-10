@@ -55,8 +55,8 @@ weak and hybrid barely tied pure vector. Now the **full book summary** is indexe
 
 bge-small-en-v1.5 has a **512-token context** and *errors* on longer input (and one
 over-long row rolls back the whole embed `UPDATE`). So the vector is built from the
-first **1500 chars** of `chunk_text` (~480 tokens, safe for the densest text); ~11
-books have summaries longer than that, whose tails are **not vectorized**. The BM25
+first **1500 chars** of `chunk_text` (~480 tokens, safe for the densest text); 44
+of the 92 books have more text than that, whose tails are **not vectorized**. The BM25
 index still covers the full text, so lexical retrieval is complete; only the dense
 vector misses the tail of long summaries. For full vector coverage, chunk long
 summaries into passages (a larger, multi-row change) — deferred by design.

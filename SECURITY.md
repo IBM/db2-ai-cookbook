@@ -19,10 +19,10 @@ visible, which means they deliberately skip hardening you would want in a real d
 - **Local services run with security disabled.** OpenSearch, llama.cpp servers and similar bind to
   `127.0.0.1` with authentication off, because a recipe should be one command to start. Do not
   copy those settings onto a shared or public network.
-- **SQL is built with string interpolation** in some notebooks, so a query and its parameters read
+- **SQL is built with string interpolation** in some notebooks and services, so a query and its parameters read
   as one thing. Use parameter markers in code that takes untrusted input.
-- **Errors are unhandled** by design. A recipe that swallows exceptions teaches nothing; a
-  traceback shows you exactly which step failed.
+- **Error handling is minimal** by design. Most recipes let a traceback show you exactly which
+  step failed.
 
 Treat every recipe as a starting point to learn from, not a template to deploy.
 

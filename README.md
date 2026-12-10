@@ -34,11 +34,11 @@ Pick a module, pick a recipe inside it, follow the Quick start.
 | Module | What it covers | Needs | Recipes |
 |---|---|---|---|
 | [01-tabular-search](01-tabular-search/) | Similarity search over the rows of an ordinary table. Give each row a vector, and `VECTOR_DISTANCE` ranks rows by closeness — while a normal `WHERE` clause filters on ordinary columns in the same statement, which is the part a standalone vector store cannot do. The simplest module in the cookbook: pure SQL, no Python, and on Db2 12.1.2+ the `SAMPLE` database already contains the demo table, so it runs with zero setup. | **Db2 12.1.2+** · SQL only, or Python + watsonx.ai | 2 |
-| [02-multimodal-embedding](02-multimodal-embedding/) | Turn images and text into vectors with two interchangeable embedding services — one self-hosted on CPU, one managed on AWS — and store the results in a Db2 `VECTOR` column for SQL similarity search. Both modalities land in the same vector space, so you can embed a text query and rank images against it. | **Db2 12.1.2+** · Python + models (one uses AWS) | 2 |
+| [02-multimodal-embedding](02-multimodal-embedding/) | Turn images into vectors with two interchangeable embedding services — one self-hosted on CPU, one managed on AWS — and store the results in a Db2 `VECTOR` column for SQL similarity search. Both modalities land in the same vector space, so a text query can rank images too, as a next step. | **Db2 12.1.2+** · Python + models (one uses AWS) | 2 |
 | [03-hybrid-search](03-hybrid-search/) | Find the right rows by combining keyword search and semantic search. Db2 Text Search gives the BM25 leg, native `VECTOR` columns with in-database `TO_EMBEDDING` give the semantic one, and a single SQL query fuses both rankings so each covers the other's blind spot. Ships a demo UI and a 118-query eval harness, so a change to the fusion is something you can measure. | **Db2 12.1.5** · Python + OpenSearch | 1 |
-| [04-rag](04-rag/) | Retrieval-augmented generation over your own documents, with Db2 as the vector database. Chunk a source document, embed and store the chunks, retrieve the closest ones for a question with `VECTOR_DISTANCE`, and have a local language model answer from those excerpts alone. Three recipes solve this different ways — Haystack over a PDF, LangChain over a web article, and one with no framework at all that calls a hosted watsonx.ai model — so you can see which parts of a RAG pipeline are essential and which are framework flavour. A fifth is an always-on FastAPI app that captures what you read into Db2 — the front half of the same pipeline, built to keep running. | **Db2 12.1.2+** · Python + local models, or watsonx.ai | 5 |
-| [05-agentic-rag](05-agentic-rag/) | RAG that checks its own work. A LangGraph agent grades the documents it retrieved, and when they don't answer the question it rewrites the query and retries rather than answering from bad context. Shows the pipeline twice — once as a notebook prototype, then split into three FastAPI microservices behind a gateway, which is the step most RAG tutorials skip. | **Db2 12.1.2+** · Python + local embeddings + watsonx.ai | 1 |
-| [06-recommendation](06-recommendation/) | Item-to-item recommendation: "find me something like this one — that I can actually get". Product attributes become a vector, `VECTOR_DISTANCE` ranks the catalogue, and store, size and stock filter it in the same statement — because a recommendation nobody can buy is worthless. | **Db2 12.1.2+** · Python + watsonx.ai · Flask + React | 2 |
+| [04-rag](04-rag/) | Retrieval-augmented generation over your own documents, with Db2 as the vector database. Chunk a source document, embed and store the chunks, retrieve the closest ones for a question with `VECTOR_DISTANCE`, and have a language model answer from those excerpts alone. Three recipes solve this different ways — Haystack over a PDF, LangChain over a web article, and one with no framework at all that calls a hosted watsonx.ai model — so you can see which parts of a RAG pipeline are essential and which are framework flavour. A fourth lets watsonx.ai AutoAI choose the pipeline settings and scores them. The fifth is an always-on FastAPI app that captures what you read into Db2 — the front half of the same pipeline, built to keep running. | **Db2 12.1.2+** · Python + local models, or watsonx.ai | 5 |
+| [05-agentic-rag](05-agentic-rag/) | RAG that checks its own work. A LangGraph agent grades the documents it retrieved, and when they don't answer the question it rewrites the query and retries rather than answering from bad context. Shows the pipeline twice — once as a notebook prototype, then split into two FastAPI services and a gateway that runs both, which is the step most RAG tutorials skip. | **Db2 12.1.2+** · Python + local embeddings + watsonx.ai | 1 |
+| [06-recommendation](06-recommendation/) | Item-to-item recommendation: "find me something like this one — that I can actually get". Product attributes become a vector, `VECTOR_DISTANCE` ranks the catalogue, and ordinary columns such as store and size can filter it in the same statement — because a recommendation nobody can buy is worthless. | **Db2 12.1.2+** · Python + watsonx.ai · Flask + React | 2 |
 | [07-in-database-ml](07-in-database-ml/) | Classical supervised learning, in SQL. Db2's IDAX stored procedures split a table, fill its gaps, fit a regression model and measure it — every step a `CALL`, with the data never leaving the database. Predicts what a customer will spend from attributes you already hold. A branch rather than a next step: it assumes nothing from the modules before it. | **Db2 12.1 + IDAX enabled** · SQL only, or Python for the walkthrough | 1 |
 | [08-language-model-integration](08-language-model-integration/) | Call an embedding or text-generation model straight from SQL. `CREATE EXTERNAL MODEL` registers an OpenAI-compatible endpoint as a catalogue object, and `TO_EMBEDDING` / `TEXT_GENERATION` invoke it mid-statement, so `UPDATE … SET embedding = TO_EMBEDDING(col USING M)` embeds a whole table with no application in the loop. The same DDL reaches a llama.cpp process on localhost and a hosted API, differing only in URL, model id, width and key. A branch rather than a next step, and the mechanism 03-hybrid-search uses for its semantic leg. | **Db2 12.1.5** · SQL only; on-prem half needs no credentials | 1 |
 
@@ -63,7 +63,7 @@ first — several document exactly this class of decay.
 
 Recipes that persist vectors need **Db2 12.1.2 or later** — that is where the `VECTOR` type lands — with the `SAMPLE` database, reachable either locally (run as the instance owner) or over TCP/IP (`DB2COMM=TCPIP`, default port `50000`). Recipes that only compute embeddings and hand them back need no Db2 at all.
 
-One module asks for less: [01-tabular-search](01-tabular-search/) is SQL only — no Python, no virtualenv, no models — and its table ships with the `SAMPLE` database on Db2 12.1.2+, so it needs no setup at all.
+One recipe asks for less: [01-tabular-search/pure-sql](01-tabular-search/pure-sql/) is SQL only — no Python, no virtualenv, no models — and its table ships with the `SAMPLE` database on Db2 12.1.2+, so it needs no setup at all.
 
 Two modules ask for more, both needing **Db2 12.1.5** rather than 12.1.2: [03-hybrid-search](03-hybrid-search/) also needs OpenSearch, because it uses Db2 Text Search alongside in-database `TO_EMBEDDING`; [08-language-model-integration](08-language-model-integration/) needs only an OpenAI-compatible endpoint, since `CREATE EXTERNAL MODEL` and the in-database inference functions land in 12.1.5.
 
@@ -79,7 +79,7 @@ db2-ai-cookbook/
 │   ├── pure-sql/
 │   ├── python-watsonx/
 │   └── README.md
-├── 02-multimodal-embedding/      # images + text → vectors → Db2 VECTOR
+├── 02-multimodal-embedding/      # images → vectors → Db2 VECTOR
 │   ├── vllm-vlm2vec-image-embed/
 │   ├── bedrock-titan-image-embed/
 │   └── README.md
@@ -96,7 +96,7 @@ db2-ai-cookbook/
 ├── 05-agentic-rag/               # RAG that grades its own retrieval and retries
 │   ├── langgraph-local-models/
 │   └── README.md
-├── 06-recommendation/            # similar products, filtered by what's in stock
+├── 06-recommendation/            # similar products, filtered by store and size
 │   ├── shoe-search-watsonx/
 │   ├── shoe-store-flask-react/
 │   └── README.md
@@ -107,6 +107,7 @@ db2-ai-cookbook/
 │   ├── sql-local-and-cloud-models/
 │   └── README.md
 ├── LICENSE
+├── SECURITY.md
 └── README.md                     # you are here
 ```
 
@@ -114,7 +115,7 @@ Modules are numbered so they sort in a deliberate reading order; the number is p
 
 ## Adding a module
 
-1. Create a numbered folder (`05-…`) with a `README.md` that opens with a one-line description, then lists its recipes in a table.
+1. Create a numbered folder (`09-…`) with a `README.md` that opens with a one-line description, then lists its recipes in a table.
 2. Add a row to the [Modules](#modules) table above.
 3. Put each recipe in its own subfolder — one per engine/model combo, with its own `.venv` and **pinned** `requirements.txt`. These stacks bit-rot quickly against current PyPI.
 

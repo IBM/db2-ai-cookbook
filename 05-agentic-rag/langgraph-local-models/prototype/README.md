@@ -2,9 +2,9 @@
 
 ## 🎯 Use Case
 
-This project implements a fully local, agentic RAG (Retrieval-Augmented Generation) pipeline using **LangGraph**. It is designed to:
+This project implements an agentic RAG (Retrieval-Augmented Generation) pipeline using **LangGraph**. It is designed to:
 
-* Run entirely on **macOS**, offline
+* Run on **macOS** or Linux, with the language model hosted on watsonx.ai
 * Use **local embeddings** with `llama.cpp`
 * Perform **iterative query refinement** when initial retrieval fails
 * Be clean, minimal, and beginner-friendly
@@ -22,11 +22,9 @@ flowchart TD
 
     C -->|Relevant| D[Generate Final Answer]
     C -->|Not Relevant| E[LLM Rewrites Query]
-    E --> F[New Retrieval from Alternate Source]
-    F --> G[LLM Generates Final Answer]
+    E -->|Try again| B
 
     D --> H[Return Answer to User]
-    G --> H
 ```
 
 This shows the *agentic loop*: query → retrieve → grade → optionally rewrite → final answer.
@@ -44,7 +42,7 @@ This project builds on the excellent LangChain tutorial:
 
 Compared to the original tutorial, this project includes:
 
-* **Local Embeddings** via `llama.cpp` – no cloud dependency
+* **Local Embeddings** via `llama.cpp` – embedding your documents needs no cloud service
 * **Cleaner Parsing** with `trafilatura` for robust HTML extraction  
 * **Smarter Chunking** using sentence-aware segmentation
 

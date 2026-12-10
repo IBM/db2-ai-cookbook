@@ -1,6 +1,6 @@
 # RAG with IBM Db2 & Local LLMs in Red Hat Linux
 
-> **Last checked 2026-07-29** — verified: notebook executed end to end, 20/20 cells, 15 chunks, answers citing SQL from the source article.  
+> **Last checked 2026-07-29** — verified: notebook executed end to end, 20/20 cells, 15 chunks. The packages and prompt have changed since; that run has not been repeated.  
 > Checked on: Db2 12.1.5.0 · RHEL 10 · Python 3.12.
 
 [← Db2 AI Cookbook](../../README.md) · [← RAG module](../README.md)
@@ -48,7 +48,7 @@ graph TD
 
 ▸ Factual answers backed by source documents  
 ▸ Runs entirely on CPU (no GPU required)  
-▸ Works offline with local models (no API costs)  
+▸ Runs on local models (no API costs)  
 ▸ **Enterprise vector storage with IBM Db2's native vector features**  
 ▸ **Seamless LangChain integration via official Db2 connector**  
 ▸ Full control over embedding and generation models
@@ -57,7 +57,7 @@ graph TD
 
 ## 📦 Prerequisites
 
-- Python 3.13+
+- Python 3.12+
 - IBM Db2 12.1.2+
 - ~4GB disk space for models
 - 8GB+ RAM (32+ cores recommended for best performance)
@@ -108,7 +108,7 @@ cd db2-ai-cookbook/04-rag/langchain-local-models
 ### 4. Environment & Dependencies
 Create virtual environment:
 ```bash
-uv venv --python $(which python3.13)
+uv venv --python 3.12
 ```
 
 Install dependencies:
@@ -212,8 +212,8 @@ them. Asking *"How to build a linear regression model in Db2?"*:
 > ```
 
 followed by the three retrieved chunks under **📚 Retrieved Context**. The wording varies between
-runs — the local model samples — but the SQL should come from the source article rather than being
-invented.
+runs — the local model samples — and a 3B model can invent SQL, so check it against the retrieved
+chunks.
 
 You will also see `init: embeddings required but some input tokens were not marked as outputs ->
 overriding` repeated on stderr. That is `llama.cpp` chatter while embedding each chunk, not an
@@ -227,7 +227,7 @@ error.
 |------|-----------|---------------|
 | **1. Web Scraping** | `trafilatura` | Fetches article from URL |
 | **2. Text Chunking** | `spaCy` + custom chunker | 200 words/chunk, 50-word overlap |
-| **3. Embeddings** | `LlamaCppEmbeddings` | Granite 30M, 16 threads |
+| **3. Embeddings** | `LlamaCppEmbeddings` | Granite 30M |
 | **4. Vector Store** | `DB2VS` | EUCLIDEAN distance strategy |
 | **5. Retrieval** | `as_retriever()` | Top-3 similarity search |
 | **6. LLM** | `LlamaCpp` | Qwen2.5-3B, 30 threads, CPU-only |

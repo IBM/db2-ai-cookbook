@@ -5,18 +5,16 @@ Minimalistic Agentic RAG Q&A service using IBM Watsonx and LangGraph.
 ## Setup
 
 ```bash
-# Install dependencies  
-uv add fastapi uvicorn python-dotenv pydantic \
-       langchain-ibm langgraph langchain langchain-core \
-       langchain-community langchain-db2 llama-cpp-python ibm_db
+# From this folder: install dependencies
+uv sync
 
-# Use the same embedding model from document-ingestion-api
+# Use the same embedding model as ingestion-api
 # (Model should already be in ../models/ directory)
 ```
 
 ## Configuration
 
-Uses the same `.env` file from parent directory as document-ingestion-api:
+Uses the same `.env` file from parent directory as ingestion-api:
 ```env
 # IBM Watsonx Configuration
 WATSONX_APIKEY=your_watsonx_api_key_here
@@ -46,7 +44,7 @@ Visit: http://localhost:8002/docs
 curl -X POST "http://localhost:8002/search" \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "How to calculate summary statistics in DB2?",
+    "query": "What is stratified sampling?",
     "table_name": "AI_KNOWLEDGE"
   }'
 ```
@@ -55,7 +53,7 @@ curl -X POST "http://localhost:8002/search" \
 ```json
 {
   "success": true,
-  "answer": "DB2 provides several built-in functions for calculating summary statistics including AVG(), SUM(), COUNT(), MIN(), MAX(), STDDEV(), and VARIANCE()."
+  "answer": "Stratified sampling divides a population into distinct subgroups, or strata, and samples each one..."
 }
 ```
 
@@ -66,8 +64,8 @@ curl -X GET "http://localhost:8002/health"
 
 ## Requirements
 
-- Python 3.11+
+- Python 3.13+
 - UV package manager  
 - IBM Watsonx account and API key
 - IBM DB2 database with vector support
-- Documents ingested using document-ingestion-api
+- Documents ingested using ingestion-api

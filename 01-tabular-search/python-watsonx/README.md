@@ -24,9 +24,12 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-cp .env.example .env        # then add your watsonx.ai API key and project ID
+cp .env.example .env        # then fill in the Db2 and watsonx.ai values
 jupyter lab similar-patients-search.ipynb    # or open it in VS Code
 ```
+
+The notebook needs a `PATIENTS` table to start from. `SAMPLE` ships one on Db2 12.1.2+; on any other
+database, create it first with `./dbsetup.sh <database>`.
 
 The notebook downloads [`db2.ipynb`](https://github.com/IBM/db2-jupyter) on first run — that is
 what provides the `%sql` magic it uses to talk to Db2.
@@ -95,9 +98,12 @@ vectors are stored, no further calls to watsonx.ai are needed to search.
 
 ### Credentials
 
-`.env` holds `WATSONX_APIKEY` and `WATSONX_PROJECT`; it is gitignored, and `.env.example` shows
-the shape. Nothing else in this recipe needs a secret — Db2 is reached as the local instance
-owner through the `%sql` magic.
+`.env` holds the Db2 connection details plus `WATSONX_APIKEY` and `WATSONX_PROJECT`; it is
+gitignored, and `.env.example` shows the shape. The `%sql` magic always connects over TCP/IP, so it
+needs the lowercase Db2 keys even on the Db2 server itself.
+
+The magic also caches the Db2 password in plaintext in `.pickle` files next to the notebook. The
+cookbook's root `.gitignore` covers those.
 
 ### Troubleshooting
 
@@ -105,7 +111,8 @@ owner through the `%sql` magic.
 | --- | --- | --- |
 | `SQL0601N  PATIENTS already exists` | The table is there from `db2sampl` or the other recipe | Drop it first — `dbsetup.sh` does — but read the warning above before dropping the sample table |
 | `VECTOR_DIMENSION_COUNT` returns 768, not 1024 | You are querying the table shipped with `SAMPLE`, not the one this notebook built | Rebuild, or point at your own database |
-| Rows exist but `VECTOR_DISTANCE` returns nothing | A row whose embedding is all zeros makes cosine distance undefined and aborts the query | Check with `VECTOR_NORM` — a norm of 0 is the giveaway — and re-embed that row |
+| Rows exist but `VECTOR_DISTANCE` returns nothing | A row whose embedding is all zeros breaks the distance calculation | Check with `VECTOR_NORM` — a norm of 0 is the giveaway — and re-embed that row |
+| `Connect requires a HOST, PORT, and DATABASE name` | `.env` has no Db2 values | Add the lowercase Db2 keys from `.env.example` |
 | `WATSONX_APIKEY` errors | `.env` missing or not loaded | `cp .env.example .env`, fill it in, restart the kernel |
 | `%sql` is not defined | `db2.ipynb` did not download | Fetch it manually from [IBM/db2-jupyter](https://github.com/IBM/db2-jupyter) into this folder |
 
@@ -117,5 +124,5 @@ dbsetup.sh                      create PATIENTS and import the rows
 patients-data.csv               20 synthetic patient records
 patients.csv                    the same rows plus the 1024-dim embedding column
 requirements.txt                pinned
-.env.example                    watsonx.ai credentials template
+.env.example                    Db2 + watsonx.ai credentials template
 ```
