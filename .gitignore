@@ -47,9 +47,6 @@ tmp/
 # Model weights — GB-scale, always downloaded rather than committed
 *.gguf
 
-# Infinity on-disk cache
-.infinity_cache/
-
 # Backups / editor & session junk
 *.bak
 *.bak.*
