@@ -5,15 +5,11 @@ FastAPI service that ingests web documents into a vector database for AI semanti
 ## Setup
 
 ```bash
-# Install dependencies
-uv add fastapi uvicorn httpx pydantic trafilatura spacy \
-       langchain-community langchain-text-splitters langchain-core \
-       langchain_ibm langchain-db2 langgraph ibm_db python-dotenv \
-       llama-cpp-python
+# From this folder: install dependencies, including the spaCy model
+uv sync
 
-# Download models to parent directory
+# Download the embedding model to the parent directory
 mkdir -p ../models
-uv pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
 wget -O ../models/granite-embedding-30m-english-Q6_K.gguf \
   https://huggingface.co/lmstudio-community/granite-embedding-30m-english-GGUF/resolve/main/granite-embedding-30m-english-Q6_K.gguf
 ```
@@ -47,7 +43,7 @@ Visit: http://localhost:8001/docs
 curl -X POST "http://localhost:8001/ingest" \
   -H "Content-Type: application/json" \
   -d '{
-    "url": "https://community.ibm.com/community/user/blogs/shaikh-quader/2024/05/27/db2ai-pyudf",
+    "url": "https://en.wikipedia.org/wiki/Stratified_sampling",
     "table_name": "AI_KNOWLEDGE"
   }'
 ```

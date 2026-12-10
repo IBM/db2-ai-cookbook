@@ -36,7 +36,7 @@ flowchart LR
 Db2 **12.1** and Python 3.12. No API key and no model download — the training runs entirely inside
 Db2.
 
-Unlike every other module in this cookbook, this one needs setup before it will run at all:
+This module needs some setup before it will run at all:
 
 - `DB2_ENABLE_ML_PROCEDURES=YES` and an instance restart
 - a **16K page-size database** — the 4K default fails later, in ways that do not point at the cause

@@ -1,7 +1,7 @@
 # Demo UI — Hybrid Search on Db2 12.1.5
 
 A minimalist web demo for a mixed room (executives, customers, developers) on a
-projector. Four tabs: **Search**, **Demo**, **Golden eval set**, **Architecture**.
+projector. Five tabs: **Start here**, **Search**, **Demo**, **Golden eval set**, **Architecture**.
 
 ## Run it (one command, offline)
 
@@ -10,27 +10,26 @@ projector. Four tabs: **Search**, **Demo**, **Golden eval set**, **Architecture*
 ```
 
 The offline talk path needs **no Db2, no embedding server, no pip** — just Python's
-stdlib server reading `static/*.json`. Robust on a conference laptop.
+stdlib server reading `static/*.json`; the Search tab needs live mode. Robust on a conference laptop.
 
 ```bash
 ./ui/run.sh --live          # FastAPI backend hits the real engine; Swagger at /docs
 ```
 
-Live mode is needed for ad-hoc typed queries (they hit Db2) and the Search-tab
-**Rerank** toggle.
+Live mode is needed for ad-hoc typed queries (they hit Db2), which is everything on the Search tab,
+**Rerank** included.
 
 ## The tabs
 
-- **Search** — type anything; see the top-3 **Hybrid** results, each tagged with
-  which strategy found it (**Lexical** / **Semantic**) and at what rank in that
-  strategy. Toggles: **Rerank** (post-fusion cross-encoder; live mode) and **Show
-  scores** (raw BM25/cosine + normalized fusion contribution).
+- **Search** — type anything; see the top 5 results (live mode only). Switch between **Keyword**,
+  **Hybrid** and **Rerank** (post-fusion cross-encoder), or tick any two under **Compare**
+  to see them side by side.
 - **Demo** — *"Will search find my book?"* A left rail of example queries; each runs
   through all three strategies at once, translated to a plain verdict
   (found / wrong book / nothing). A session **scoreboard** shows coverage; **Shuffle**
   draws a fresh set of golden queries, **Representative set** loads the curated one.
 - **Golden eval set** — the test questions behind the demo, each with its gold answer.
-- **Architecture** — three flat diagram views (Components · Ingestion · Search funnel),
+- **Architecture** — four flat views (diagrams, plus the SQL),
   drawn from the real system.
 
 ## Refreshing the frozen data
@@ -39,9 +38,9 @@ Fixtures are frozen results of every demo query. Regenerate them whenever the co
 embedding model, or fusion knobs change:
 
 ```bash
-./ui/build_fixtures.sh                     # -> static/fixtures.json  (Search-tab curated set)
-DB2_HOST=local python build_demo.py        # -> static/demo_fixtures.json  (Demo tab)
-DB2_HOST=local python build_eval_set.py    # -> static/eval_set.json  (Golden eval tab)
+./ui/build_fixtures.sh                     # -> static/fixtures.json  (run.sh checks for it)
+DB2_HOST=local python ui/build_demo.py        # -> static/demo_fixtures.json  (Demo tab)
+./ui/build_eval_set.sh                     # -> static/eval_set.json  (Golden eval tab)
 ```
 
 Assets are cache-busted (`?v=N` in `index.html`) — a hard refresh loads the latest CSS/JS.
@@ -56,7 +55,7 @@ build_demo.py       freeze the Demo view-models    -> static/demo_fixtures.json
 build_eval_set.py   freeze the golden eval set     -> static/eval_set.json
 demo_view.py        outcome-translation (verdicts + book labels)
 queries.json · demo_queries.json   curated decks + gold IDs
-static/             index.html · styles.css · app.js · demo.js · arch.js · *.json
+static/             index.html · styles.css · start.js · app.js · demo.js · arch.js · *.json
 ```
 
 The search engine and the gated, score-normalized fusion live in

@@ -329,9 +329,11 @@ Each is chosen to show a different retrieval behaviour:
 
 That last row is worth running deliberately. It shows the thing that matters most in RAG: the
 answer is only ever as good as the chunks the retriever chose, and a confident-sounding answer
-can still be aimed at the wrong part of the document. It depends on **both** halves of the
+can still be aimed at the wrong part of the document.
+
+The refusal on *"What is the capital of France?"* depends on **both** halves of the
 generator setup: the "do not use any other knowledge" sentence in the prompt, *and*
-`temperature: 0`. With sampling left on, this same question answered "The capital of France is
+`temperature: 0`. With sampling left on, that question was answered "The capital of France is
 Paris" in 5 of 6 runs.
 
 > **On reproducibility:** at `temperature: 0` the same question gives byte-identical answers, with
@@ -349,6 +351,18 @@ scripts/llama-servers.sh start                 # both servers must be up
 ./ui/run.sh                                    # → http://127.0.0.1:8000
 ```
 
+Or use one command for the servers and the UI together, from the recipe folder:
+
+```bash
+./run.sh            # start everything, wait until the UI answers
+./run.sh status     # one line per piece
+./run.sh stop
+```
+
+To keep it running across reboots, `./run.sh install` (uses `sudo`) sets it up as systemd services
+with an hourly health check, `healthcheck.sh`. The check restarts anything that is down, which needs
+passwordless `sudo`, and the UI shows its last result. `./run.sh uninstall` removes it all.
+
 Two tabs:
 
 - **Ingestion** — upload a PDF and watch `DoclingConverter` → `OpenAIDocumentEmbedder` →
@@ -364,9 +378,9 @@ Two tabs:
 The Ingestion tab runs in two modes. **Run all at once** is the pipeline as the CLI runs it.
 **Step by step** shows one step at a time, each with a one-line intuition and its own *Run
 step* button. When a step finishes, its card shows a block diagram of what flowed through it
-(PDF file → `DoclingConverter` → 69 Documents, and so on), then one concrete example, input
+(PDF file → 69 chunks, and so on), then one concrete example, input
 beside output. The example follows a single chunk all the way: the PDF itself (too big to
-show, so an icon), then the chunk's text and metadata with `embedding: None`, then the same
+show, so an icon), then the chunk's text and metadata with no vector yet, then the same
 chunk with its 384-float vector drawn as a strip, then the Db2 row it became, looked up by
 its ID. Only then does the next step appear. Each step runs the real component from
 `build_pipeline()`, taken out and run on its own ([ui/steps.py](ui/steps.py)). The table is
@@ -394,8 +408,8 @@ they explain the code, they are not extracted from it.
 
 The snippets come from the same place. `ui/show_code.py` reads the module source with
 `inspect.getsource`, then cuts each step's block out of it by finding the matching
-`pipeline.add_component("<name>", ...)` call in the AST. Edit `search.py`, reload the
-page, and the shown code changes — nothing is copied or frozen.
+`pipeline.add_component("<name>", ...)` call in the AST. After you edit `search.py`,
+restart the UI so the code it runs and the code it shows stay the same.
 
 ### Honesty about the UI
 
@@ -629,13 +643,16 @@ src/haystack_db2_rag/   settings.py (all config, from .env) · store.py (the Db2
                         metadata.py  filtering on its own — no embeddings, no model servers
                         chunks.py    body(doc) — a chunk's text without Docling's headings
                         trace.py     per-component events, from Haystack's tracing hook
-ui/                     run.sh · api.py (FastAPI) · show_code.py · sample_sql.py · static/
+run.sh                  start · stop · status · install for servers + UI
+healthcheck.sh          the hourly check that `run.sh install` sets up
+ui/                     run.sh · api.py (FastAPI) · steps.py · show_code.py · sample_sql.py · static/
 scripts/                llama-servers.sh  (start · stop · status for both llama.cpp servers)
 data/                   M-Lean_Article.pdf  (the sample document)
-docs/                   test-plan.md  (what to test, and why generation can't be asserted on)
+docs/                   setup.md · troubleshooting.md
+                        test-plan.md  (what to test, and why generation can't be asserted on)
 ```
 
-The five modules under `src/` are deliberately minimal — no error handling, no retries, no
+The seven modules under `src/` are deliberately minimal — no error handling, no retries, no
 edge cases — so each file reads top to bottom in one sitting. `ui/` is additive: it imports
 those modules and adds nothing to the pipelines themselves.
 

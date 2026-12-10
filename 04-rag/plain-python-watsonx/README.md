@@ -67,7 +67,7 @@ git clone https://github.com/IBM/db2-ai-cookbook.git
 cd db2-ai-cookbook/04-rag/plain-python-watsonx
 ```
 
-Then run the setup script on a Red Hat Linux (RHEL 9.4) system:
+Then run the setup script on a Red Hat Linux (RHEL 9 or 10) system:
 
 ```bash
 bash setup.sh
@@ -79,8 +79,10 @@ The script:
 2. Installs [`uv`](https://github.com/astral-sh/uv), a fast Python package manager
 3. Creates and activates a virtual environment
 4. Installs Python dependencies from `requirements.txt`
-5. Installs `llama-cpp-python` via prebuilt CPU wheel
+5. Installs `llama-cpp-python` from source
 6. Downloads the `granite-embedding-30m` GGUF model
+
+Rerunning it deletes and recreates `.venv/` and `models/`.
 
 ---
 

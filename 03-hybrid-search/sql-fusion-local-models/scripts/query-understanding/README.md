@@ -15,7 +15,7 @@ Everything runs locally: the router/cleaner are pure Db2 SQL; generation is a se
 | Router | `qu_gate.sql` → `MYSCHEMA.QU_ROUTE(q)` | Deterministic, sub-ms. Returns `lexical_heavy` / `balanced` / `semantic_heavy` from token count, stopword ratio, and exact-signal flags (digits, ALLCAPS, quotes, code). |
 | Lexical cleaner | `qu_gate.sql` → `MYSCHEMA.QU_LEXICAL(q)` | Extractive. Strips filler phrases + stopwords, **preserves** rare tokens, numbers, proper nouns, quoted strings. Never touches the LLM. |
 | Conditional generation | `qu_gate.sql` → `MYSCHEMA.QU_UNDERSTAND(q)` | Cache → route → `TEXT_GENERATION` (HyDE-style) **only** when the route warrants it. `CONTINUE HANDLER` falls back to the raw query so search never fails because the LLM did. Memoized in `QU_CACHE`. |
-| Generation model | `MYSCHEMA.QU_GEN` external model | `PROVIDER OPENAI` → `http://127.0.0.1:8086/v1/...`, temp 0, top-k 1, GBNF-constrained JSON (`qu_gen.gbnf`). Started by `start_gen_server.sh`. |
+| Generation model | `MYSCHEMA.QU_GEN` external model | `PROVIDER OPENAI` → `http://127.0.0.1:8086/v1/...`, temp 0, top-k 1, GBNF-constrained JSON (`qu_gen.gbnf`). Started by `start_gen_server.sh`. **No script here creates `MYSCHEMA.QU_GEN`** — register it yourself with `CREATE EXTERNAL MODEL` before trying the `gated` or `crag` modes. |
 | Fusion path | `src/hybrid_search/core.py` → `hybrid_split(lexical_q, semantic_q)` | Same gated max-norm weighted fusion as `hybrid()`, but the keyword leg searches `lexical_q` and the vector leg embeds `semantic_q`. |
 | Orchestration | `src/hybrid_search/understanding.py` | `smart_search()` (shipped entry point), `understand()`/`gated_search()`/`confidence_search()`/`llm_expand()`, hard Python fallback. `scripts/query-understanding/qu.py` re-exports it for the harness. |
 | API | `ui/api.py` → `GET /api/smart_search` | Exposes the shipped path (results + understanding metadata). |
@@ -25,6 +25,10 @@ Everything runs locally: the router/cleaner are pure Db2 SQL; generation is a se
 embeds `raw_query + ". " + expansion`, not the expansion alone. Replacing the raw query
 regressed semantic MRR 0.62 → 0.48; augmenting holds it. The raw embedding is already strong
 on this corpus, so the safe move is always to *add* HyDE context, never swap out the original.
+
+> **These results are historical.** They predate the current corpus (92 books with full summaries),
+> golden set (118 queries) and fusion weights (0.3/0.7), and the cleaner described as shipped has
+> since been removed from live search. The commands below will not reproduce these numbers.
 
 ## Results (golden set, 112 queries, `golden_set.draft.v1.json`)
 
@@ -51,14 +55,15 @@ keyword/mixed **+0.000**. added lat for GATED falls to ~0 warm via `QU_CACHE`.
   weak-retrieval tail — actually *hurt* semantic (0.656 → 0.604), because augmenting those
   specific low-confidence queries pulled the right hit down. More firing (GATED) ≠ better.
 
-### Wired into the live search
+### Once wired into the live search, since removed
 
-The extractive cleaner is applied to the keyword leg of the live UI search and demo
+The UI now searches the query as typed. Only `/api/smart_search`, which the UI does not call, still
+uses this code. The cleaner used to be applied to the keyword leg of the live UI search and demo
 (`ui/build_fixtures.py:responses_for`, shared by `/api/search`, `/api/demo`, and the
-frozen fixtures): the lexical + hybrid keyword legs search the cleaned rare-word query,
-the vector leg keeps the raw natural-language query. So "looking for a book on emotional
-intelligence" searches `emotional intelligence` for keywords — it no longer matches junk
-on common words like "book". The UI highlights the cleaned terms (`lex_query`).
+frozen fixtures): the lexical + hybrid keyword legs searched the cleaned rare-word query,
+the vector leg kept the raw natural-language query. So "looking for a book on emotional
+intelligence" searched `emotional intelligence` for keywords — and did not match junk
+on common words like "book".
 
 ### Rejected: route-adaptive fusion weights
 
@@ -71,7 +76,7 @@ MRR (0.656→0.625) and topical Recall@5 (0.615→0.602). The small uniform lexi
 helps more queries than it hurts, so `hybrid_split` keeps per-call weight overrides
 available (for a future corpus) but the shipped path uses the tuned globals.
 
-**Recommendation (shipped): `QU_MODE=off` — router + extractive cleaner on every query, no LLM.**
+**Recommendation at the time: `QU_MODE=off` — router + extractive cleaner on every query, no LLM.**
 It is the best config on this corpus on every metric at essentially zero cost, and it removes a
 runtime dependency (the Qwen server) from the search path. The generative gates (`gated`, `crag`)
 are fully built, tested, and one env flag away; they are expected to earn their keep on a larger

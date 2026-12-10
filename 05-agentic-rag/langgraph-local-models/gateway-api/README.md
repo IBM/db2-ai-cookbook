@@ -19,22 +19,13 @@ The Gateway API provides a unified interface for the complete Agentic RAG pipeli
 
 ### Installation
 
+From this folder:
+
 ```bash
-# 1. Create gateway project
-mkdir gateway-api && cd gateway-api
-uv init --python 3.13
-
-# 2. Install dependencies
-uv add fastapi uvicorn pydantic python-dotenv \
-       langchain-ibm langgraph langchain langchain-core \
-       langchain-community langchain-db2 llama-cpp-python \
-       ibm_db httpx trafilatura spacy
-
-# 3. Install spaCy model
-uv pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
-
-# 4. Copy gateway_api.py to this folder
+uv sync      # every dependency, including the spaCy model
 ```
+
+Also download the embedding model — see [Setup](../README.md#setup) in the recipe README.
 
 ### Project Structure
 
@@ -82,8 +73,6 @@ uv run uvicorn gateway_api:app --reload --host 127.0.0.1 --port 8000
 
 On startup, you should see:
 ```
-Starting All-in-One RAG API...
-Ingestion and Search services embedded
 Search service initialized successfully
 ```
 
@@ -99,7 +88,7 @@ Visit http://localhost:8000/docs for interactive API documentation.
 curl -X POST "http://localhost:8000/ingest" \
   -H "Content-Type: application/json" \
   -d '{
-    "url": "https://community.ibm.com/community/user/blogs/shaikh-quader/2024/05/27/db2ai-pyudf",
+    "url": "https://en.wikipedia.org/wiki/Stratified_sampling",
     "table_name": "AI_KNOWLEDGE",
     "max_words": 200,
     "overlap_words": 50
@@ -110,8 +99,8 @@ curl -X POST "http://localhost:8000/ingest" \
 ```json
 {
   "success": true,
-  "message": "Added 23 chunks to existing table 'AI_KNOWLEDGE'",
-  "chunks_created": 23
+  "message": "Created table 'AI_KNOWLEDGE' with 13 chunks",
+  "chunks_created": 13
 }
 ```
 
@@ -121,7 +110,7 @@ curl -X POST "http://localhost:8000/ingest" \
 curl -X POST "http://localhost:8000/search" \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "How to calculate summary statistics in DB2?",
+    "query": "What is stratified sampling?",
     "table_name": "AI_KNOWLEDGE"
   }'
 ```
@@ -130,11 +119,13 @@ curl -X POST "http://localhost:8000/search" \
 ```json
 {
   "success": true,
-  "answer": "DB2 provides several built-in functions for calculating summary statistics including AVG(), SUM(), COUNT(), MIN(), MAX(), STDDEV(), and VARIANCE(). These functions can be used in SELECT statements with GROUP BY clauses for grouped statistics."
+  "answer": "Stratified sampling divides a population into distinct subgroups, or strata, and samples each one..."
 }
 ```
 
 ### 3. Clear Tables
+
+This **drops** the table and everything in it.
 
 ```bash
 curl -X POST "http://localhost:8000/clear" \
@@ -163,6 +154,9 @@ curl "http://localhost:8000/health"
 }
 ```
 
+`status` is `degraded` when either service is not healthy — for example, when watsonx.ai or Db2
+cannot be reached. Each check makes one short watsonx.ai call.
+
 ### 5. Service Information
 
 ```bash
@@ -176,7 +170,7 @@ curl "http://localhost:8000/services"
 | GET | `/` | Service information and available endpoints |
 | POST | `/ingest` | Ingest documents from URLs into vector database |
 | POST | `/search` | Search documents using Agentic RAG |
-| POST | `/clear` | Clear/delete vector database tables |
+| POST | `/clear` | Drop vector database tables |
 | GET | `/health` | Health check for all embedded services |
 | GET | `/services` | List all available services and endpoints |
 

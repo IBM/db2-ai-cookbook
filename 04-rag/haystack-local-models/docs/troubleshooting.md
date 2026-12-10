@@ -5,8 +5,6 @@
 Symptom → cause → fix. Every row here is a failure hit while building this recipe.
 
 
-Symptom → cause → fix. Every row here is a failure hit while building this.
-
 | Symptom | Cause | Fix |
 |---|---|---|
 | Build aborts: `UI: llama-ui-embed failed` / `missing required asset(s): loading.html` | The build fetches a prebuilt web UI that doesn't match tag b9913 | Add `-DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF`; if a partial build already ran, `rm -rf ~/llama.cpp/build/tools/ui` first |

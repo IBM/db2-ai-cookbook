@@ -69,7 +69,7 @@ Each is one pipeline stage in isolation, so a failure points at one component.
 | --- | --- | --- | --- |
 | CMP-01 | Docling parses and chunks | Run `DoclingConverter` alone on the sample PDF | **69** `Document`s (this PDF), all with non-empty `content` |
 | CMP-02 | Metadata is present and flat | Inspect `doc.meta` of every chunk | Every chunk has `source`, `page_number`/`page_start`/`page_end` (int), `section`, `headings`, `has_table` (bool); **no `dl_meta`**, no key starting with `$`, no nested values |
-| CMP-03 | Chunk budget is respected | Tokenize each chunk with `BAAI/bge-small-en-v1.5` | **Max ≤ 512**; on this PDF median ≈ 331, max ≈ 456 |
+| CMP-03 | Chunk budget is respected | Tokenize each chunk with `BAAI/bge-small-en-v1.5` | **Max ≤ 512**; on this PDF median ≈ 328, max ≈ 450 |
 | CMP-04 | Document embedder | `OpenAIDocumentEmbedder.run()` on one Document | `len(doc.embedding) == 384`, all floats |
 | CMP-05 | Text embedder + query prefix | `OpenAITextEmbedder.run(text=...)` | Length 384; the bge query prefix is applied |
 | CMP-06 | Store round-trip | Write 1 Document, read it back with `filter_documents()` | Same `id`, `content`, `meta`; embedding preserved |
@@ -106,7 +106,7 @@ The tests that actually measure whether the system is *good*, not merely running
 | --- | --- | --- | --- |
 | RET-01 | Known-answer retrieval | Ask `"What is M-Lean?"` | Top hit is the title/abstract chunk from **p.1**; top score **< 0.45** |
 | RET-02 | Ranking is deterministic | Run RET-01 twice | Identical ordering and identical `id`s (scores may differ in the 3rd decimal only after a re-ingest) |
-| RET-03 | Filter narrows correctly | `search "..." 4` | **All** hits `p.4`; result set is a subset of the unfiltered run |
+| RET-03 | Filter narrows correctly | `search "..." --page 4` | **All** hits `p.4`; result set is a subset of the unfiltered run |
 | RET-04 | Grounding holds | Ask `"What is the capital of France?"`, **10 times** | All 10 decline; none asserts "Paris". This test found a real regression: with the refusal sentence missing from the prompt and sampling on, 5 of 6 runs answered "The capital of France is Paris" |
 | RET-05 | `top_k` is honoured | `search "…" --top-k 1` and `--top-k 10` | Exactly 1 and 10 retrieved lines |
 | RET-06 | Query prefix matters | Remove the bge query prefix and re-run RET-01 | Scores change measurably — documents the prefix is doing work (informational, not pass/fail) |
@@ -190,7 +190,7 @@ first run of this plan:
 
 ## How to run this today
 
-There is no test framework installed; `requirements.txt` deliberately has four entries. Two
+There is no test framework installed; `requirements.txt` deliberately has only the pipeline's own packages. Two
 options:
 
 **Option A — a shell smoke test** (fits the repo's minimalism). One `scripts/smoke-test.sh`

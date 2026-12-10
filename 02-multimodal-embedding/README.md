@@ -2,7 +2,7 @@
 
 [← Db2 AI Cookbook](../README.md)
 
-> A hands-on module for Db2 users: turn images (and text) into vectors with two interchangeable embedding services — one self-hosted on CPU, one managed on AWS — and store the results in a Db2 `VECTOR` column for SQL similarity search.
+> A hands-on module for Db2 users: turn images into vectors with two interchangeable embedding services — one self-hosted on CPU, one managed on AWS — and store the results in a Db2 `VECTOR` column for SQL similarity search.
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![Platform](https://img.shields.io/badge/host-CPU--only%20·%20RHEL%209.6-lightgrey)
@@ -31,9 +31,9 @@ flowchart LR
 | [vllm-vlm2vec-image-embed](vllm-vlm2vec-image-embed/) | vLLM (CPU) | `TIGER-Lab/VLM2Vec-Full` | 3072 | base64 data URL | `image_embeddings_vlm2vec` | source build¹  | — not checked |
 | [bedrock-titan-image-embed](bedrock-titan-image-embed/) | AWS Bedrock (managed) | `amazon.titan-embed-image-v1` | 1024 | raw base64 | `image_embeddings` | `pip install boto3`  | ✅ 2026-07-29 |
 
-¹ This host is AVX2-only with glibc 2.34, so vLLM had no installable CPU wheel and was built from source. On an AVX-512 host with glibc ≥ 2.35, a plain `pip install` works — see that recipe's appendix.
+¹ Built from source because the host has glibc 2.34 (the prebuilt CPU wheels need ≥ 2.35) and a CPU without AMX — see that recipe's appendix.
 
-Both place images **and** text in the same vector space, so you can embed a text query and rank images against it.
+Both place images **and** text in the same vector space, so you could also embed a text query and rank images against it — the scripts here embed images only.
 
 ## Which one should I use?
 

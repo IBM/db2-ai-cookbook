@@ -42,7 +42,7 @@ whether it actually got better.
 
 ## Prerequisites
 
-**Db2 12.1.5**, higher than the 12.1.2 the other modules need — this one uses Db2 Text Search and
+**Db2 12.1.5**, higher than the 12.1.2 most modules need — this one uses Db2 Text Search and
 in-database `TO_EMBEDDING`, not just the `VECTOR` type. The server install media requires an IBM
 entitlement; everything else downloads freely.
 

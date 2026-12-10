@@ -2,8 +2,8 @@
 
 > **Last checked 2026-08-16** — verified from a clean database: with both tables dropped,
 > `./setup.sh` loads them (500 + 24 rows, 0 rejected) and completes in one run, `./run.sh` brings
-> both services up, and `/api/products/ZEN-5999/recommendations` returns 8 walking shoes across
-> five brands for a walking shoe.  
+> both services up, and `/api/products/ZEN-5999/recommendations` returns 8 walking shoes for a
+> walking shoe.  
 > Checked on: Db2 12.1.5.0 · RHEL 10 · Python 3.12 · Node 22.
 
 [← Recommendation](../README.md) · [← Db2 AI Cookbook](../../README.md)
@@ -32,9 +32,9 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 Then, from this directory:
 
 ```bash
-./setup.sh                   # creates backend/.env from the template, then stops
-$EDITOR backend/.env         # fill in DB_PASSWORD
-./setup.sh                   # loads the tables, builds both environments
+./setup.sh                   # loads the tables, builds the backend, creates backend/.env, then stops
+$EDITOR backend/.env         # fill in DB_USER and DB_PASSWORD
+./setup.sh                   # finishes: installs the frontend
 ./run.sh                     # starts both services, prints the URL
 ```
 
@@ -51,7 +51,7 @@ long form.
 
 ## Expected output
 
-A product grid. Click any shoe and its detail page shows price, colours and sizes, then a
+A product grid of three shoes. Click any shoe and its detail page shows price, colours and sizes, then a
 **similar products** carousel — that carousel is the vector search. The UI also exposes the SQL
 behind it, so you can read the query that produced the row you are looking at.
 
@@ -61,8 +61,8 @@ From the command line, the same thing:
 curl -s http://localhost:5000/api/products/ZEN-5999/recommendations
 ```
 
-`ZEN-5999` is *Zentrax X Walking*. All eight results come back as walking shoes — from Loopic,
-RunXpress, StrideOne and FootFlex, not just Zentrax. Brand was never part of the embedded text, so
+`ZEN-5999` is *Zentrax X Walking*. All eight results come back as walking shoes, from several
+brands. Brand was never part of the embedded text, so
 it does not pull the results together; the shoe's character does.
 
 ## Concepts
@@ -97,9 +97,9 @@ ORDER BY distance ASC
 FETCH FIRST 8 ROWS ONLY
 ```
 
-The chosen shoe's vector is fetched inline by its primary key, compared against every other row,
+The chosen shoe's vector is fetched inline by its SKU, compared against every other row,
 and the result is ordered by distance. `WHERE sku <> ?` is doing real work — without it the shoe
-always recommends itself first at distance 0.
+can recommend itself, at distance 0. (Several shoes share identical attributes, so you will see ties.)
 
 ### One origin, one port
 
@@ -142,20 +142,31 @@ the prerequisites above are not already in place.
 
 ### Reaching the app
 
-Nothing to configure — the Vite proxy means any address that reaches port 5173 works:
+Nothing to configure — the Vite proxy means any IP address that reaches port 5173 works.
+Vite refuses host names it does not know, so list yours in `ALLOWED_HOSTS` (comma-separated):
 
 | How you browse the app | Open |
 |---|---|
 | Browser on the server itself | `http://localhost:5173/` |
 | Browser on another machine | `http://<server-ip>:5173/` — from `hostname -I` |
+| By host name | `http://<hostname>:5173/` — first allow it: `ALLOWED_HOSTS=<hostname> ./run.sh` |
 | VS Code / SSH port-forward | forward **5173 only**, then `http://localhost:5173/` |
 
-If the backend runs on a non-default port, set `BACKEND_PORT` for both the run scripts and Vite —
-[vite.config.ts](frontend/vite.config.ts) reads it when building the proxy target:
+To move the backend off port 5000, set `BACKEND_PORT`; Flask and the Vite proxy both read it:
 
 ```bash
 BACKEND_PORT=5001 ./run.sh
 ```
+
+### Health check (optional)
+
+`./healthcheck.sh` checks Db2, the tables, the vector search, the backend and the frontend, and
+writes the result the page header shows. Until you run it, the header says "not run yet". Run it
+from cron or a systemd timer if you want it regularly.
+
+It can restart a failed backend or frontend only if you have set them up as systemd services named
+`shoe-backend` and `shoe-frontend`; `run.sh` uses those services too when they exist. This recipe
+does not ship the unit files.
 
 ### Credentials
 
@@ -169,7 +180,8 @@ because it never generates an embedding. It is gitignored; `.env.example` shows 
 | `GET /api/products` | First 3 shoes with colour/size variants |
 | `GET /api/products/<sku>` | A single product |
 | `GET /api/products/<sku>/recommendations` | Top 8 nearest by `VECTOR_DISTANCE(..., euclidean)` |
-| `GET /api/query/vector-search` | The SQL text above, for display in the UI |
+| `GET /api/query/vector-search` | The SQL text above |
+| `GET /api/health` | The last `healthcheck.sh` result, shown in the page header |
 
 ### Troubleshooting
 
@@ -181,7 +193,6 @@ because it never generates an embedding. It is gitignored; `.env.example` shows 
 | `SQL0204N` on the `DROP TABLE` lines | Tables do not exist yet | Expected on first run — `db2 -tvf` continues |
 | `IMPORT` cannot find the file | `db2 -tvf` run from the wrong directory | `cd` to this folder first; the paths in `dbsetup.sql` are relative |
 | `SQL0104N` on `VECTOR(1024, FLOAT32)` | Db2 older than 12.1.2 | `db2level` to confirm; there is no workaround |
-| `npm install` peer-dependency errors | `react-material-ui-carousel` against React 19 | `npm install --force` |
 | `db2: command not found` inside a script | `db2profile` not sourced | `export DB2_PROFILE=/path/to/db2profile` before running |
 | `unbound variable` sourcing `db2profile` | `db2profile` references AIX-only vars under `set -u`, and *unsets* the empty ones as it goes — so binding them once only protects the first `source` | The scripts route every source through `source_db2profile()`, which re-binds first; do the same if scripting by hand |
 
@@ -190,6 +201,7 @@ because it never generates an embedding. It is gitignored; `.env.example` shows 
 ```
 setup.sh                 set up DB + backend + frontend, start nothing
 run.sh                   start what is not running, print the URL
+healthcheck.sh           check every piece, record the result
 setup_and_run.sh         one-shot; also holds the shared helper functions
 dbsetup.sql              create both tables and import the CSVs
 shoes-vectors.csv        500 shoes with 1024-dim embeddings

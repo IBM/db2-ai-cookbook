@@ -34,16 +34,16 @@ Then open `2-shoe-search.ipynb` and select `.venv/bin/python` as the kernel — 
 the kernel picker. To use JupyterLab instead, `pip install jupyterlab` first; it is not in
 `requirements.txt`, which pins only what the notebook itself imports.
 
-`shoes-vectors.csv` ships with the recipe, so the search notebook runs without spending
-watsonx.ai calls. Run `1-shoes-data-gen.ipynb` only if you want to regenerate the catalogue and
-its embeddings from scratch.
+`shoes-vectors.csv` ships with the recipe, so the search notebook does not have to embed
+the catalogue. It still needs a watsonx.ai key: it connects at the start and embeds one shoe later on. Run `1-shoes-data-gen.ipynb` only if you want to regenerate the catalogue and
+its embeddings from scratch — SKUs change, so then update `my_choice_sku` in the search notebook.
 
 ## Expected output
 
 The notebook tells one story end to end:
 
-1. **Search Ottawa** for a men's size 12 running shoe → a shortlist, ranked
-2. **Pick one** — the chosen shoe is in stock in Ottawa
+1. **Search** for men's size 12 shoes → a shortlist
+2. **Pick one** — a running shoe at the Ottawa store
 3. **Search Toronto** for shoes similar to it → the nearest matches available at that location
 4. **Compare** the Toronto candidates against the original side by side
 
@@ -80,13 +80,13 @@ WHERE CITY = 'Toronto' AND SIZE = 12 AND CLASS = 'Men'
 ORDER BY DISTANCE
 ```
 
-"Like this one" is a vector operation. "In Toronto, size 12, in stock" is a relational one. Db2
+"Like this one" is a vector operation. "In Toronto, size 12" is a relational one. Db2
 evaluates both in the same statement — the part that would otherwise need a vector store, an
 application join, and a second round trip.
 
 ### The data is synthetic
 
-`1-shoes-data-gen.ipynb` builds the catalogue with [Faker](https://faker.readthedocs.io/) —
+`1-shoes-data-gen.ipynb` builds the catalogue at random —
 brands, models and inventory are invented, and no real product data or retailer imagery is
 included.
 
@@ -129,7 +129,7 @@ machine and you are the instance owner. Those five keys are lowercase in `.env`,
 | `SQL1013N ... could not be found` from a `! db2` cell | The notebook's hardcoded database name is not cataloged here | `db2 list db directory`, then edit the `connect to` in those cells |
 | `WATSONX_APIKEY` errors | `.env` missing or not loaded | `cp .env.example .env`, fill it in, restart the kernel |
 | `ModuleNotFoundError: utils` | Kernel started outside this folder | Open the notebook from the recipe directory |
-| Every result has the same distance | The chosen shoe's vector was compared against itself, or the embeddings never loaded | Check the table has as many rows as `shoes.csv` and that the vectors are non-zero |
+| Every result has the same distance | Some shoes share identical attributes, so ties are normal. If *all* match: the chosen shoe's vector was compared against itself, or the embeddings never loaded | Check the table has as many rows as `shoes.csv` and that the vectors are non-zero |
 | `CREATE TABLE` fails on the `VECTOR` column | Db2 is older than 12.1.2 | `db2level` to confirm; there is no workaround |
 
 ### Files

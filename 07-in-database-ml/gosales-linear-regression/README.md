@@ -35,11 +35,12 @@ That is the entire recipe. To see it as a story instead of a transcript, there i
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # then fill in DB_PASSWORD
+cp .env.example .env          # then fill in DB_USER and DB_PASSWORD
 ./run.sh                      # http://localhost:5050/
 ```
 
-`./run.sh --status` and `./run.sh --stop` manage it. Arrow keys move between screens.
+`./run.sh --status` and `./run.sh --stop` manage it. It accepts connections from this machine only;
+it has no login, so set `HOST=0.0.0.0` in `.env` only on a network you trust. Arrow keys move between screens.
 
 ## Expected output
 
@@ -160,8 +161,15 @@ The 16K database also auto-creates `IDAX_USERTEMPSPACE`, which the procedures ne
 
 ### Credentials
 
-`.env` holds the five `DB_*` values and nothing else — this recipe needs no API key, because it
+`.env` holds the five `DB_*` values, plus `PORT` and an optional `HOST`. This recipe needs no API key, because it
 never calls a hosted model. It is gitignored; `.env.example` shows the shape.
+
+### Health check (optional)
+
+`./healthcheck.sh` checks Db2, the tables, the model and the app, and writes the result the page
+footer shows. Until you run it, the footer says "not run yet". It expects the database to be called
+`DB2AI`. It can restart the app only if you have set it up as a systemd service named
+`gosales-app`, which `run.sh` also uses when it exists. This recipe does not ship the unit file.
 
 ### Presenting this
 
@@ -182,7 +190,6 @@ you let someone in the room pick a customer. Keep $7.46 in reserve for *"can it 
 | Model has coefficients for columns you never listed | `incolumn` is ignored — it trains on every column of `intable` | Control features via the input table's columns |
 | `SQL1024N` partway through a shell script | Each `db2` invocation is its own process; a `$( )` subshell loses the CLP connection | Keep connect and query in the same subshell |
 | Rerunning the lab gives different numbers | `IMPUTE_DATA` mutates the train and test tables | `lab.sql` drops and rebuilds — run it whole, not in pieces |
-| `SQL0204N` on the DROP lines | Tables do not exist yet | Expected on a first run; `db2 -tvf` continues |
 | `SQL0438N` from `IDAX.DROP_MODEL` | No model to drop yet | Expected on a first run. `db2 -tvf` exits 4 because of it — judge the run by the row counts and metrics, not the exit code |
 
 ### Files
@@ -194,6 +201,7 @@ gosales-data.csv       60,252 synthetic customers
 app.py                 Flask API; the SQL dict is executed and displayed from one place
 templates/index.html   the four-screen walkthrough — one file, no build step
 run.sh                 start / stop / status for the app
+healthcheck.sh         check every piece, record the result
 requirements.txt       pinned
 .env.example           Db2 connection template
 ```

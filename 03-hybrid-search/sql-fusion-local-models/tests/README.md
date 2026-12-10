@@ -9,7 +9,7 @@ DB2_HOST=local PYTHONPATH=src python tests/<name>.py
 
 Some tests need extra dependencies or the live stack. They **skip cleanly**
 (exit 0 with a one-line reason) when something is missing, so a fresh clone can
-run all six and see exactly what it's missing rather than a traceback.
+run them all and see exactly what it's missing rather than a traceback.
 
 ## One-time: install the test extras
 
@@ -26,7 +26,7 @@ python -m playwright install chromium   # ~150 MB browser binary
 | Test | Needs | What it checks |
 |---|---|---|
 | `test_core_unit.py` | — (ibm_db for parts 1–2) | `keywords()` stopwords + fallback, `embed_query()`, `evalset.resolve()`, and `.env.example`↔`core.py`↔`2_search.sql` config coherence |
-| `test_rerank.py` | — | reranker scoring logic (HTTP monkeypatched) |
+| `test_rerank.py` | ibm_db | reranker scoring logic (HTTP monkeypatched) |
 | `test_demo_view.py` | — | outcome→verdict translation (uses committed fixtures) |
 | `test_demo_ui.py` | `.[test]` (httpx) | FastAPI `TestClient` API smoke |
 | `test_understanding.py` | `.[test]` + Db2 (guarded) | query-understanding layer |

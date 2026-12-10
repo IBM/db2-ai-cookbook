@@ -64,7 +64,7 @@ quality, not deeper pools.
 
 ## Recommendation
 
-**Enable at N=20, K=3** (`RERANK_N=20` is set; flip `RERANK_ON=1`). The reranker earns
+**Enable at N=20, K=3** (`RERANK_N=20` is set). The reranker earns
 its place:
 - Lifts overall MRR +0.014, nDCG +0.021, Recall@5 +0.017 — **no regression on any group**.
 - Biggest wins where a cross-encoder should help: **topical** (MRR +0.040, Recall@5
@@ -77,8 +77,11 @@ its place:
 Left **off by default** pending your call on the latency budget. Turn it on:
 ```bash
 scripts/rerank/start_rerank_server.sh        # reranker on :8087
-# set RERANK_ON=1 in .env, then ./ui/run.sh --live
+./ui/run.sh --live                           # then click Rerank on the Search tab
 ```
+
+The UI shows the top 5. `RERANK_ON=1` in `.env` reranks direct `/api/search` calls that do not say
+either way; the UI always does, so it has no effect there.
 
 ## Reproduce
 

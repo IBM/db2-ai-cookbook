@@ -1,7 +1,7 @@
 # 🔍 Agentic RAG with IBM Db2
 
 > **Last checked 2026-07-29** — verified: gateway healthy with both services, `/ingest` created 14 chunks, `/search` returned a grounded answer.  
-> Checked on: Db2 12.1.5.0 · RHEL 10 · Python 3.12.
+> Checked on: Db2 12.1.5.0 · RHEL 10. The code has changed since; that run has not been repeated.
 
 > **Local embeddings, hosted generation.** `granite-embedding-30m-english` runs locally via
 > `llama-cpp-python`; the language model is watsonx.ai, so this recipe needs `WATSONX_APIKEY`
@@ -20,15 +20,14 @@ cd db2-ai-cookbook/05-agentic-rag/langgraph-local-models
 
 ## 🎯 Use Case Overview
 
-This project implements a fully local, agentic RAG pipeline using **LangGraph** that goes beyond simple vector search by incorporating intelligent agent behavior. The system is designed to:
+This project implements an agentic RAG pipeline using **LangGraph** that goes beyond simple vector search by incorporating intelligent agent behavior. The system is designed to:
 
-* **Run entirely locally** on macOS, offline when needed
-* **Use local embeddings** with `llama.cpp` and Granite models
+* **Keep embeddings local** with `llama.cpp` and Granite models
 * **Perform iterative query refinement** when initial retrieval fails
 * **Reason and evaluate context** before generating answers
 * **Automatically rewrite queries** for improved retrieval results
 * **Grade document relevance** using AI models
-* **Provide fallback strategies** for robust operation
+* **Stop and say so** when the documents do not cover the question
 
 The goal is to empower the LLM not just to answer questions, but to **reason**, **evaluate context**, and **adapt its approach** when the initial strategy doesn't yield relevant results.
 
@@ -41,8 +40,8 @@ flowchart TD
 
     C -->|Relevant| D[Generate Final Answer]
     C -->|Not Relevant| E[LLM Rewrites Query]
-    E --> F[New Retrieval from Alternate Source]
-    F --> G[LLM Generates Final Answer]
+    E -->|up to twice| B
+    C -->|Still not relevant| G[Say the documents do not cover it]
 
     D --> H[Return Answer to User]
     G --> H
@@ -52,7 +51,7 @@ This agentic loop demonstrates: **query → retrieve → grade → optionally re
 
 ## Project Architecture
 
-This recipe is designed with modularity in mind, allowing each component to be developed, tested, and deployed independently:
+This recipe is designed with modularity in mind, so each service can be developed and tested on its own:
 
 ```
 langgraph-local-models/
@@ -75,11 +74,9 @@ A complete, self-contained Jupyter notebook implementation that serves as the re
 * Vector storage in Db2 using `langchain-db2`
 * Semantic retrieval and search
 * **Agentic RAG Logic**: Uses LangGraph to orchestrate an intelligent agent workflow that:
-  - Analyzes incoming queries for intent and complexity
+  - Decides whether a question needs retrieval at all
   - Automatically rewrites queries for better retrieval results
   - Grades document relevance using AI models
-  - Makes decisions about when to retrieve more documents
-  - Provides fallback strategies for edge cases
 
 **Can be run independently** for experimentation and development.
 
@@ -100,13 +97,13 @@ A FastAPI microservice that implements the agentic search and question-answering
 
 * **Input**: Receives user questions via REST API
 * **Agentic Orchestration**: Uses LangGraph to manage a multi-step reasoning workflow:
-  - Query analysis and intent detection
+  - Deciding whether a question needs retrieval
   - Automatic query rewriting for improved retrieval
   - Document relevance grading using IBM Watsonx
   - Context-aware answer generation
-  - Fallback mechanisms for robust operation
+  - A limit of two rewrites, after which it says the documents do not cover the question
 * **Vector Search**: Vectorizes questions and retrieves top matching documents from Db2
-* **Output**: Returns contextual answers with source citations
+* **Output**: Returns an answer (source citations are on the roadmap)
 
 **Can be run and tested independently** as a standalone search service. See `search-api/README.md` for setup instructions.
 
@@ -125,7 +122,6 @@ A unified API gateway that combines both ingestion and search APIs into a single
 Shared directory for local AI models to ensure consistency and reduce storage overhead:
 
 * **Granite Embedding Model**: `granite-embedding-30m-english-Q6_K.gguf` for semantic search
-* **Language Models**: Additional models for local inference as needed
 
 ## Quick Start
 
@@ -164,12 +160,12 @@ Shared directory for local AI models to ensure consistency and reduce storage ov
 # 1. Ingest a document
 curl -X POST "http://localhost:8000/ingest" \
   -H "Content-Type: application/json" \
-  -d '{"url": "https://example.com/article", "table_name": "AI_KNOWLEDGE"}'
+  -d '{"url": "https://en.wikipedia.org/wiki/Stratified_sampling", "table_name": "AI_KNOWLEDGE"}'
 
 # 2. Search and get intelligent answers
 curl -X POST "http://localhost:8000/search" \
   -H "Content-Type: application/json" \
-  -d '{"query": "What is the main topic?", "table_name": "AI_KNOWLEDGE"}'
+  -d '{"query": "What is stratified sampling?", "table_name": "AI_KNOWLEDGE"}'
 ```
 
 ### Expected output
@@ -185,7 +181,7 @@ Verified end to end against Db2 12.1.5 and watsonx.ai.
 **Ingest:**
 
 ```json
-{"success":true,"message":"Created table 'AI_KNOWLEDGE' with 14 chunks","chunks_created":14}
+{"success":true,"message":"Created table 'AI_KNOWLEDGE' with 13 chunks","chunks_created":13}
 ```
 
 **Search** — a grounded answer assembled from the retrieved chunks:
@@ -196,15 +192,15 @@ the population is divided into distinct subgroups or \"strata\", and samples are
 stratum..."}
 ```
 
-**A question the document cannot answer** returns an error rather than an answer:
+**A question the documents cannot answer** — after two rewrites, the agent stops:
 
 ```json
-{"detail":"No answer generated"}
+{"success":true,"answer":"The ingested documents do not answer this question."}
 ```
 
 That is the agent grading its own retrieval and declining — the behaviour this recipe exists to
-show — but note it surfaces as an HTTP error, not a structured "not covered" response. Handle it
-as a normal outcome in any client you build on top.
+show. One exception: the model may skip retrieval for something like "Hello" and reply directly,
+so that answer does not come from your documents.
 
 > ⚠️ **Check the chunk count.** `chunks_created: 1` means text extraction failed, not that your
 > document is short. `trafilatura` returns almost nothing for JavaScript-rendered pages — an IBM
@@ -250,12 +246,12 @@ cd prototype/
 
 This implementation goes beyond simple vector search by incorporating intelligent agent behavior:
 
-1. **Query Analysis**: The agent analyzes user questions to understand intent and complexity
+1. **Optional Retrieval**: The model decides whether a question needs the documents at all
 2. **Dynamic Rewriting**: Automatically improves queries for better retrieval results
 3. **Relevance Grading**: Uses AI models to assess document relevance to the query
-4. **Adaptive Retrieval**: Makes intelligent decisions about when to fetch more documents
+4. **Adaptive Retrieval**: Retrieves again with the rewritten question, at most twice
 5. **Contextual Generation**: Synthesizes answers using the most relevant retrieved context
-6. **Fallback Strategies**: Provides robust handling of edge cases and ambiguous queries
+6. **Honest Failure**: Says the documents do not cover the question instead of guessing
 
 This agentic approach significantly improves answer quality compared to traditional RAG implementations.
 
